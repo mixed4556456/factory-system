@@ -23,7 +23,13 @@ CREATE DATABASE factory_test OWNER factory;   -- 隔离测试库，供并发/事
 ```
 
 3. 写入 `.env` 的 DB_URL/DB_USERNAME/DB_PASSWORD；**不要**把口令提交进仓库或截图。
-4. 实测记录：安装完成后在此登记版本、命令与日期（A33 证据）。
+4. 实测记录（A33 证据，2026-11-05）：
+   - 安装：PostgreSQL **18.6**（Windows x64 安装包），服务名 `postgresql-x64-18`，状态 Running，端口 5432，认证 scram-sha-256。`psql --version` → `psql (PostgreSQL) 18.6`。
+   - 建库：以 postgres 超级用户执行上文三条 SQL（CREATE USER factory；CREATE DATABASE factory_dev OWNER factory；CREATE DATABASE factory_test OWNER factory），均成功。
+   - 连接验证：`psql -U factory -h localhost -d factory_dev -c "SELECT current_user, current_database();"` 成功；对 factory_test 同样成功。
+   - 应用实测：后端以真实 PG 启动（SERVER_PORT=8080，DB_URL/DB_USERNAME/DB_PASSWORD 经环境变量注入），Flyway V1__baseline.sql 在 factory_dev 自动执行生效（`\dt` 可见 admin_user 与 flyway_schema_history）；`GET /api/v1/health` → 200 `{"status":"UP"}`；`GET /api/v1/ready` → 200 `{"database":"UP","status":"READY"}`。
+   - 口令仅存本机 `.env`（已 gitignore），未提交仓库。
+   - 环境注意：本机沙箱会向子进程注入 SERVER_PORT 环境变量（其值 63670 被宿主进程占用），启动后端必须显式传 `SERVER_PORT=8080`；本机 8080 空闲。
 
 ## 3. 启动与停止
 

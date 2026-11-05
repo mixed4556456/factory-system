@@ -4,13 +4,13 @@
 
 版本/日期：0.1.0 ｜ 2026-11-05。
 本阶段目标：第 1 周——环境 + 认证 + 建单纵向链路（K1、K2）。
-正在做：等待本机安装 PostgreSQL（阻塞 T0.2 运行库实测，不阻塞 T1.1 编码）。
-阻塞：无其他。下一项：T0.1。
+正在做：T0.1 已完成（PostgreSQL 18.6 实测通过）；下一项：T1.1 真实登录认证。
+阻塞：无。
 关联计划：[plan.md](plan.md)。
 
 ## 任务 T0.1：安装 PostgreSQL 并建立隔离库
 
-- [ ] 完成此任务；实际验证并登记证据后勾选。
+- [x] 完成此任务；实际验证并登记证据后勾选。
 
 关联需求/层级：R26；M。
 起始条件与依赖：无。
@@ -19,16 +19,16 @@
 涉及的接口、表、权限、迁移：无代码改动；docs/operations.md 第 2 节登记实测记录。
 
 验收标准：
-- [ ] `psql --version` 输出版本；`pg_isready` 就绪。
-- [ ] 两库存在且可连接；口令仅存于本机。
+- [x] `psql --version` 输出版本；`pg_isready` 就绪。（psql 18.6；服务 postgresql-x64-18 Running，5432 监听）
+- [x] 两库存在且可连接；口令仅存于本机。
 
 验证方式：
-- [ ] `psql -U factory -d factory_dev -c "SELECT 1"` 成功。
-- [ ] 同样命令对 factory_test 成功。
+- [x] `psql -U factory -d factory_dev -c "SELECT 1"` 成功。
+- [x] 同样命令对 factory_test 成功。
 
-实际结果：未执行（等安装）。
-工时估算与实际：估 1h。
-风险与回退：安装失败可改便携 zip 方案（免管理员权限）。
+实际结果：2026-11-05 完成。安装 PostgreSQL 18.6（Windows x64，端口 5432，scram-sha-256）；以 postgres 超级用户执行 CREATE USER factory / CREATE DATABASE factory_dev / CREATE DATABASE factory_test；以 factory 用户连接两库成功。后端以真实 PG 启动实测：Flyway V1 迁移在 factory_dev 生效（admin_user + flyway_schema_history），GET /api/v1/health 200、GET /api/v1/ready 200 {"database":"UP"}。口令仅存本机 .env（gitignore）。实测记录同步登记于 docs/operations.md 第 2 节。
+工时估算与实际：估 1h；实际约 0.5h。
+风险与回退：无需回退；安装一次成功。注意：本机沙箱会向子进程注入 SERVER_PORT（值 63670 被占用），启动后端时必须显式传 SERVER_PORT=8080。
 
 ## 任务 T1.1：真实登录与会话（R01，K1）
 

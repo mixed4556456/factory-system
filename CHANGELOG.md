@@ -19,6 +19,12 @@
 - 技术栈定案：Vue 3 + Spring Boot 4.1.2 + PostgreSQL（ADR-0001）。
 - 集成测试现阶段用 H2（PostgreSQL 兼容模式）；并发/事务专项必须在真实 PostgreSQL 隔离库重做，未做前不标通过。
 
+### 变更（2026-11-05 补记：T0.1 完成）
+
+- 本机安装 PostgreSQL 18.6（服务 postgresql-x64-18，端口 5432，scram-sha-256）；建 factory 用户与 factory_dev / factory_test 两库，连接验证通过。
+- 后端以真实 PG 启动实测：Flyway V1 迁移在 factory_dev 生效；/health 200、/ready 200 {"database":"UP"}。证据登记于 docs/operations.md 第 2 节与 tasks/todo.md T0.1。
+- 环境坑记录：沙箱向子进程注入 SERVER_PORT（63670 被占），启动后端须显式传 SERVER_PORT=8080；curl 探测须绕过系统代理（--noproxy '*'），否则 502 为代理假象。
+
 ### 已知限制
 
 - 本机尚未安装 PostgreSQL，运行库链路未实测。
