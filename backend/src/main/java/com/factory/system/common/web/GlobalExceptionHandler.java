@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -31,6 +32,16 @@ public class GlobalExceptionHandler {
         String detail = ex.getBindingResult().getFieldErrors().isEmpty() ? "请求参数不合法"
                 : ex.getBindingResult().getFieldErrors().get(0).getDefaultMessage();
         return build(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", detail, requestId);
+    }
+
+    /**
+     * 不存在的路径统一返回 404（而不是落进 500 兜底）。
+     * 直接访问后端根路径 / 也属此列——后端只提供 /api/v1/** 接口，页面由前端(5173)提供。
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleNotFound(NoResourceFoundException ex) {
+        String requestId = UUID.randomUUID().toString();
+        return build(HttpStatus.NOT_FOUND, "NOT_FOUND", "请求的资源不存在", requestId);
     }
 
     @ExceptionHandler(Exception.class)
