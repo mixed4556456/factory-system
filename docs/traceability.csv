@@ -1,5 +1,5 @@
 ﻿requirement,layer,api,tables,tests,evidence,status
-R01 身份,M,待实现:auth/*,admin_user(V1),A01/A02,待执行,未实现
+R01 身份,M,auth/login|logout|me + SessionAuthFilter,admin_user(V1/V2),A01/A02,AuthIntegrationTest 7/7 + 真实PG 7步实测 2026-11-05,已实现待验收
 R02 基础数据,M,待实现:customers/suppliers/parts/employees,规划中,A03,待执行,未实现
 R03 业务订单,M,待实现:orders,规划中,A04,待执行,未实现
 R04 采购,M,待实现:purchase-orders,规划中,A06,待执行,未实现

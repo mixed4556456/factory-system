@@ -26,7 +26,16 @@
 
 每张接口卡必须包含：需求 ID、方法路径、认证、角色与资源范围、请求 schema、请求示例、成功响应、错误码（401/403/404/409/400/413/500 语义）、表来源、事务、幂等作用域与输入绑定、空状态、分页与日期语义、关联验收场景（A 编号）。
 
-已规划的接口族（对应范围矩阵，实现前在此登记卡片）：auth（R01）、基础数据（R02）、orders/timeline/profit/operation-summary（R03/R15/R16）、采购与到货（R04/R05，到货幂等）、生产与反馈（R07/R08）、质检录入与 PASS 决策（R09）、包装/发货（R10/R11）、库存调整与流水（R13/R14/R25）、附件（R17）、导出（R19）、通知（R20）、看板（R21）、异常（R22）、审计（R23）。M 不提供：电镀、导入、撤销、审计检索增强（F 未选）。
+已规划的接口族（对应范围矩阵，实现前在此登记卡片）：基础数据（R02）、orders/timeline/profit/operation-summary（R03/R15/R16）、采购与到货（R04/R05，到货幂等）、生产与反馈（R07/R08）、质检录入与 PASS 决策（R09）、包装/发货（R10/R11）、库存调整与流水（R13/R14/R25）、附件（R17）、导出（R19）、通知（R20）、看板（R21）、异常（R22）、审计（R23）。M 不提供：电镀、导入、撤销、审计检索增强（F 未选）。
+
+### auth（R01，已实现 0.2.0）
+
+- `POST /api/v1/auth/login`：请求 `{"username","password"}`（均可空校验→400 VALIDATION_FAILED）。成功 200 `{"user":{"userId","username","role"}}` 并建立 HttpOnly 会话（JSESSIONID）；凭证无效 401 `INVALID_CREDENTIALS`（用户不存在/停用/密码错误文案一致，不泄露账号存在性）。公开端点（无需会话）。
+- `POST /api/v1/auth/logout`：需会话；200 `{"ok":true}` 并撤销服务端会话；无会话 401。
+- `GET /api/v1/auth/me`：需会话；200 返回当前主体；401 `UNAUTHENTICATED`（未登录/过期）。
+- 除上述公开端点与 `/api/v1/health`、`/api/v1/ready` 外，任意 `/api/v1/**` 均需有效会话（SessionAuthFilter），缺失统一 401 `UNAUTHENTICATED`。
+- 角色由服务端会话下发（ADMIN/LOGISTICS/PRODUCTION/QC/PACKING），前端不自报。
+- 会话实现：servlet HttpSession（内存）。已知限制：重启后端后所有会话失效，用户需重新登录；集群/持久化会话不在 M 范围。
 
 示例错误响应（合成）：
 

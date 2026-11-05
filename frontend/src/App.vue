@@ -1,4 +1,39 @@
 <script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { me, logout, Actor, ApiClientError } from './lib/api'
+
+// 会话主体由服务端下发（/auth/me），前端不自报角色（R01/R08）。
+const user = ref<Actor | null>(null)
+const checked = ref(false)
+const router = useRouter()
+
+async function refreshUser() {
+  try {
+    const res = await me()
+    user.value = res.user
+  } catch {
+    user.value = null
+  } finally {
+    checked.value = true
+  }
+}
+
+async function onLogout() {
+  try {
+    await logout()
+  } catch (e) {
+    // 登出结果未知时仍按未登录处理并提示，避免误留"已登录"状态
+    if (e instanceof ApiClientError && e.unknown) {
+      alert(e.message)
+    }
+  } finally {
+    user.value = null
+    router.push('/login')
+  }
+}
+
+onMounted(refreshUser)
 </script>
 
 <template>
@@ -7,7 +42,11 @@
       <span class="app-title">工厂业务协同管理系统</span>
       <nav>
         <RouterLink to="/">首页</RouterLink>
-        <RouterLink to="/login">登录</RouterLink>
+        <template v-if="checked && user">
+          <span class="user-chip">{{ user.username }}（{{ user.role }}）</span>
+          <button class="link-btn" @click="onLogout">登出</button>
+        </template>
+        <RouterLink v-else-if="checked" to="/login">登录</RouterLink>
       </nav>
     </header>
     <main class="app-main">

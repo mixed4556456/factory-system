@@ -44,6 +44,12 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, "NOT_FOUND", "请求的资源不存在", requestId);
     }
 
+    @ExceptionHandler(ApiException.class)
+    public ResponseEntity<Map<String, Object>> handleApi(ApiException ex) {
+        String requestId = UUID.randomUUID().toString();
+        return build(ex.getStatus(), ex.getCode(), ex.getMessage(), requestId);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleUnexpected(Exception ex, HttpServletRequest request) {
         String requestId = UUID.randomUUID().toString();

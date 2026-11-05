@@ -55,6 +55,35 @@ h2 {
   white-space: pre-wrap;
 }
 
+.error.unknown {
+  color: #b25e00;
+}
+
+.user-chip {
+  font-size: 14px;
+  color: #213547;
+}
+
+.link-btn {
+  background: none;
+  color: #185fa5;
+  padding: 0;
+  font-size: 14px;
+}
+
+.login-page {
+  max-width: 360px;
+  margin: 48px auto;
+  padding: 24px;
+  background: #fff;
+  border: 1px solid #d8dde5;
+  border-radius: 10px;
+}
+
+.login-form {
+  margin-top: 16px;
+}
+
 .hint {
   color: #667085;
   font-size: 13px;

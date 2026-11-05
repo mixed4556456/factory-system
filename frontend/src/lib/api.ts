@@ -89,3 +89,31 @@ export function checkHealth(): Promise<{ status: string }> {
 export function checkReady(): Promise<{ status: string; database: string }> {
   return apiRequest('/ready')
 }
+
+// ---- 认证（R01）----
+
+export interface Actor {
+  userId: string
+  username: string
+  role: string
+}
+
+export function login(username: string, password: string): Promise<{ user: Actor }> {
+  return apiRequest('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ username, password }),
+    credentials: 'include'
+  })
+}
+
+export function logout(): Promise<{ ok: boolean }> {
+  return apiRequest('/auth/logout', {
+    method: 'POST',
+    credentials: 'include'
+  })
+}
+
+/** 会话过期/未登录时抛出 ApiClientError（code=UNAUTHENTICATED） */
+export function me(): Promise<{ user: Actor }> {
+  return apiRequest('/auth/me', { credentials: 'include' })
+}
