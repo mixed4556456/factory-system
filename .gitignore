@@ -1,0 +1,25 @@
+# 依赖与构建产物
+node_modules/
+frontend/dist/
+backend/target/
+*.class
+
+# 运行数据与秘密（绝不入库）
+.env
+*.pid
+*.log
+postgres-data/
+uploads/
+backups/
+
+# IDE 与系统
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# 缓存
+.vite/
+coverage/
+.mvn/wrapper/*.jar.tmp

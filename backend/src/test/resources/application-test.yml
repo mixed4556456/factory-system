@@ -1,0 +1,17 @@
+spring:
+  datasource:
+    # 集成测试使用 H2 内存库（PostgreSQL 兼容模式），与运行库完全隔离。
+    # 限制：并发语义与真实 PostgreSQL 存在差异；并发/事务专项测试（A20/A32）
+    # 必须在真实 PostgreSQL 隔离测试库上执行后才能登记结果。
+    url: jdbc:h2:mem:factory_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+  flyway:
+    enabled: true
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: Asia/Shanghai

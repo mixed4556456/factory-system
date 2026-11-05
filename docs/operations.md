@@ -1,0 +1,60 @@
+# 运行手册
+
+## 1. 配置
+
+| 配置键 | 读取位置 | 用途 | 必填/占位 |
+| --- | --- | --- | --- |
+| SERVER_PORT | backend application.yml | 后端端口 | 否（默认 8080） |
+| DB_URL | backend application.yml | PostgreSQL JDBC 地址 | 是（有默认值，须按环境改） |
+| DB_USERNAME / DB_PASSWORD | backend application.yml | 数据库凭据 | 密码必填；不设真实值于库 |
+| CORS_ALLOWED_ORIGINS | backend application.yml | 前端 Origin 白名单 | 否（默认含 5173 两种写法） |
+
+模板：`.env.example` → 复制为 `.env`（不入库）。前端不持有后端秘密。配置错误的表现：数据库连接失败时后端启动即报错，`/api/v1/ready` 返回 503。
+
+## 2. PostgreSQL 安装与建库（本机待执行）
+
+1. 官网下载 Windows 安装包（或便携 zip），记住端口（默认 5432）与超级用户口令。
+2. 建运行库与用户（psql 或图形工具）：
+
+```sql
+CREATE USER factory WITH PASSWORD '在此填写真实口令';
+CREATE DATABASE factory_dev OWNER factory;
+CREATE DATABASE factory_test OWNER factory;   -- 隔离测试库，供并发/事务专项使用
+```
+
+3. 写入 `.env` 的 DB_URL/DB_USERNAME/DB_PASSWORD；**不要**把口令提交进仓库或截图。
+4. 实测记录：安装完成后在此登记版本、命令与日期（A33 证据）。
+
+## 3. 启动与停止
+
+| 终端 | 目录 | 命令 | 说明 |
+| --- | --- | --- | --- |
+| 后端 | `backend/` | `./mvnw spring-boot:run` | 首次自动下载依赖；监听 8080 |
+| 前端 | `frontend/` | `npm install && npm run dev` | 监听 5173，`/api` 代理后端 |
+
+停止：终端 Ctrl+C。端口占用：`netstat -ano | findstr :8080` 确认进程再处理，不盲杀。
+
+## 4. 健康与就绪
+
+- `GET /api/v1/health` → 进程存活（不探测依赖）。
+- `GET /api/v1/ready` → 探测数据库；503 表示数据库不可达。两者含义不同，验收分别检查（A33）。
+
+## 5. 备份与恢复（流程占位，数据库接入后实测）
+
+- 备份（覆盖库与附件的一致时间点）：`pg_dump -U factory -Fc factory_dev > backups/factory_dev_日期.dump`（Windows 下注意路径与权限）。
+- 恢复：只恢复到**新隔离环境**（新建 factory_restore 库），不覆盖源库：`pg_restore -U factory -d factory_restore backups/xxx.dump`。
+- 核对：订单数量、金额、关键记录、附件可下载（A34 步骤）；实测后在此登记命令、日志与结果。
+- Git 回退只回代码，不回数据；不可逆迁移用恢复而非回退。
+
+## 6. 排错速查
+
+| 现象 | 定位 | 处理 |
+| --- | --- | --- |
+| 后端启动失败提示数据库 | `.env` 配置、PG 服务是否启动 | `pg_isready`；核对 DB_URL/口令 |
+| 前端请求 404/CORS | 后端端口、CORS_ALLOWED_ORIGINS | localhost 与 127.0.0.1 需分别列入 |
+| ready 503 | 后端日志 + requestId | 数据库连接问题；不泄露细节属预期 |
+| 端口被占 | `netstat -ano` | 确认归属后换端口（同步 CORS/文档） |
+
+## 7. 危险命令边界
+
+任何 reset/drop/migrate/seed/恢复操作：先确认目标库名（factory_dev / factory_test / factory_restore），禁止对运行库执行破坏性命令；seed 只允许显式指定目标库。

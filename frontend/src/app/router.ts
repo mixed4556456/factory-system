@@ -1,0 +1,10 @@
+import { createRouter, createWebHistory } from 'vue-router'
+
+// 路由保护只是交互辅助；真正的权限由后端校验（见 docs/permissions.md）
+export const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: '/', name: 'home', component: () => import('../pages/HomePage.vue') },
+    { path: '/login', name: 'login', component: () => import('../pages/LoginPage.vue') }
+  ]
+})
