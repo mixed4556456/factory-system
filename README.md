@@ -15,10 +15,10 @@
 | 项目 | 已验证版本 | 核验方式 |
 | --- | --- | --- |
 | OS | Windows 11（Git Bash / PowerShell） | 本机 |
-| JDK | 27（编译目标 17，Spring Boot 4.1.2 官方支持） | `java -version` |
+| JDK | **交付基线：JDK 17 或 21（LTS）**；本机验证环境 JDK 27（`pom.xml` 编译目标 17，行为已实测一致）。验收环境用 17/21 均可 | `java -version` |
 | Maven | 经 Wrapper 使用（`mvnw`），无需单独安装 | `./mvnw -version` |
 | Node / npm | 22.22.2 / 10.9.7 | `node -v && npm -v` |
-| 数据库 | PostgreSQL（待安装，见 docs/operations.md） | `psql --version` |
+| 数据库 | PostgreSQL 18.6（2026-11-05 实测，见 docs/operations.md 第 2 节） | `psql --version` |
 | Git | 2.55.0 | `git --version` |
 
 锁文件：后端 Maven（`backend/pom.xml` + Wrapper），前端 npm（`frontend/package-lock.json`）。两个独立安装单元，各自一个权威锁。

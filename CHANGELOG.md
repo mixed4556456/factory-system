@@ -2,6 +2,22 @@
 
 格式参考 Keep a Changelog；每个交付版本一节，含迁移提示。
 
+## [0.3.0] - 2026-11-06（R03 纵向链路）
+
+### 新增
+
+- 迁移 V3__r02_base_data（customer/part 表，软删除+唯一约束）、V4__demo_data（受控演示数据：1 客户 2 产品，幂等）、V5__r03_orders（orders 表含状态机 CHECK/数量价格约束/唯一展示号 + sequence_counter 发号器）。
+- 后端基础数据（R02 最小）：customers/parts 创建与列表（写仅 ADMIN，读登录即可，重名/重号 409）。
+- 后端订单（R03 M）：POST /orders（ADM；服务端守卫：数量正整数/单价非负两位小数/交期必填合法/客户产品存在且启用，400 统一 VALIDATION_FAILED）；GET /orders（展示号前缀检索+分页，createdAt DESC）；GET /orders/{id}（404）。唯一展示号 `SO-yyyymmdd-xxxx` 经 sequence_counter 行级悲观锁（SELECT FOR UPDATE）串行发号。
+- 后端通用：RoleGuard（会话角色守卫 403）；ApiException 统一错误。
+- 前端：OrdersPage（列表+检索+建单表单，主数据下拉，错误三态）；导航加"订单"。
+- 测试：OrderIntegrationTest 10 项（守卫/唯一号/检索/详情 404），全量 20/20 通过。
+- README：JDK 交付基线明确为 17/21 LTS（本机验证环境 27，编译目标 17）。
+
+### 实测（真实 PG，2026-11-06）
+
+- V3–V5 迁移自动执行；演示主数据就位；连续建单展示号 SO-20261106-0001/0002 递增；金额快照 1250.50×100=125050.00；非法数量 400；列表检索正常；前端 5173 经代理访问订单列表 200。
+
 ## [0.2.0] - 2026-11-05（T1.1 认证）
 
 ### 新增

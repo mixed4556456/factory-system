@@ -26,7 +26,23 @@
 
 每张接口卡必须包含：需求 ID、方法路径、认证、角色与资源范围、请求 schema、请求示例、成功响应、错误码（401/403/404/409/400/413/500 语义）、表来源、事务、幂等作用域与输入绑定、空状态、分页与日期语义、关联验收场景（A 编号）。
 
-已规划的接口族（对应范围矩阵，实现前在此登记卡片）：基础数据（R02）、orders/timeline/profit/operation-summary（R03/R15/R16）、采购与到货（R04/R05，到货幂等）、生产与反馈（R07/R08）、质检录入与 PASS 决策（R09）、包装/发货（R10/R11）、库存调整与流水（R13/R14/R25）、附件（R17）、导出（R19）、通知（R20）、看板（R21）、异常（R22）、审计（R23）。M 不提供：电镀、导入、撤销、审计检索增强（F 未选）。
+已规划的接口族（对应范围矩阵，实现前在此登记卡片）：采购与到货（R04/R05，到货幂等）、生产与反馈（R07/R08）、质检录入与 PASS 决策（R09）、包装/发货（R10/R11）、库存调整与流水（R13/R14/R25）、附件（R17）、导出（R19）、通知（R20）、看板（R21）、异常（R22）、审计（R23）。M 不提供：电镀、导入、撤销、审计检索增强（F 未选）。
+
+### customers / parts（R02 最小集，已实现 0.3.0）
+
+- `POST /api/v1/customers`（ADMIN）：`{"name"(必填≤128),"contact","phone"}`；重名 409 `DUPLICATE`；成功 200 `{"customer":{...}}`。
+- `GET /api/v1/customers`（登录即可）：按名称升序全量列表。
+- `POST /api/v1/parts`（ADMIN）：`{"partNo","name","spec"}`；重号 409。
+- `GET /api/v1/parts`（登录即可）。
+- 停用/编辑接口随业务需要加入；软删除 active=false，停用后不可被订单引用。
+
+### orders（R03 M，已实现 0.3.0）
+
+- `POST /api/v1/orders`（ADMIN）：`{"customerId","partId","quantity"(正整数),"unitPrice"(≥0 两位小数),"spec"?"(≤255),"dueDate"("YYYY-MM-DD"),"note"?(≤500)}`。守卫：客户/产品不存在或停用 → 400 `VALIDATION_FAILED`；成功 200 返回 `{"order":{...,"orderNo":"SO-yyyymmdd-xxxx","totalAmount","status":"PENDING_PURCHASE"}}`。单价为建单时快照。
+- `GET /api/v1/orders?keyword=&page=&size=`（登录即可）：keyword 按展示号前缀检索；固定排序 createdAt DESC；size 上限 100。
+- `GET /api/v1/orders/{id}`（登录即可）：404 `NOT_FOUND`（订单不存在）。
+- 展示号：`SO-yyyymmdd-xxxx`，sequence_counter 行级悲观锁（SELECT FOR UPDATE）串行发号，并发安全（真实 PG 下 A20 场景复测）。
+- 状态推进由后续动作（采购/生产/质检/包装/发货）推导，无通用 PATCH。
 
 ### auth（R01，已实现 0.2.0）
 

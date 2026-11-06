@@ -42,6 +42,7 @@ onMounted(refreshUser)
       <span class="app-title">工厂业务协同管理系统</span>
       <nav>
         <RouterLink to="/">首页</RouterLink>
+        <RouterLink to="/orders">订单</RouterLink>
         <template v-if="checked && user">
           <span class="user-chip">{{ user.username }}（{{ user.role }}）</span>
           <button class="link-btn" @click="onLogout">登出</button>

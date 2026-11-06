@@ -117,3 +117,95 @@ export function logout(): Promise<{ ok: boolean }> {
 export function me(): Promise<{ user: Actor }> {
   return apiRequest('/auth/me', { credentials: 'include' })
 }
+
+// ---- 基础数据（R02 最小）----
+
+export interface Customer {
+  id: string
+  name: string
+  contact: string | null
+  phone: string | null
+  active: boolean
+}
+
+export interface Part {
+  id: string
+  partNo: string
+  name: string
+  spec: string | null
+  active: boolean
+}
+
+export function listCustomers(): Promise<{ customers: Customer[] }> {
+  return apiRequest('/customers', { credentials: 'include' })
+}
+
+export function createCustomer(name: string, contact: string, phone: string): Promise<{ customer: Customer }> {
+  return apiRequest('/customers', {
+    method: 'POST',
+    credentials: 'include',
+    body: JSON.stringify({ name, contact, phone })
+  })
+}
+
+export function listParts(): Promise<{ parts: Part[] }> {
+  return apiRequest('/parts', { credentials: 'include' })
+}
+
+export function createPart(partNo: string, name: string, spec: string): Promise<{ part: Part }> {
+  return apiRequest('/parts', {
+    method: 'POST',
+    credentials: 'include',
+    body: JSON.stringify({ partNo, name, spec })
+  })
+}
+
+// ---- 订单（R03）----
+
+export interface OrderView {
+  id: string
+  orderNo: string
+  customerId: string
+  customerName: string
+  partId: string
+  partNo: string
+  partName: string
+  quantity: number
+  unitPrice: string
+  totalAmount: string
+  spec: string | null
+  dueDate: string
+  note: string | null
+  status: string
+  createdAt: string
+}
+
+export interface OrderListResult {
+  orders: OrderView[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}
+
+export function listOrders(keyword: string, page = 0, size = 20): Promise<OrderListResult> {
+  const params = new URLSearchParams({ page: String(page), size: String(size) })
+  if (keyword.trim()) params.set('keyword', keyword.trim())
+  return apiRequest(`/orders?${params.toString()}`, { credentials: 'include' })
+}
+
+export function createOrder(body: {
+  customerId: string
+  partId: string
+  quantity: number
+  unitPrice: string
+  spec?: string
+  dueDate: string
+  note?: string
+}): Promise<{ order: OrderView }> {
+  return apiRequest('/orders', {
+    method: 'POST',
+    credentials: 'include',
+    body: JSON.stringify(body)
+  })
+}
