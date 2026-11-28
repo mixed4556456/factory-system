@@ -29,7 +29,13 @@
 | orders | due_date | DATE NOT NULL | 交期（Date 语义） | |
 | orders | status | VARCHAR(32) CHECK（8 态）| 状态机 PENDING_PURCHASE 起 | 状态由动作推导，禁止通用 PATCH |
 | orders | created_by / created_at | UUID / TIMESTAMPTZ NOT NULL | 创建人/时间 | |
-| sequence_counter | name / current_value | VARCHAR(64) PK / BIGINT | 发号器 | order_no；SELECT FOR UPDATE |
+| sequence_counter | name / current_value | VARCHAR(64) PK / BIGINT | 发号器 | order_no、purchase_no；SELECT FOR UPDATE |
+| supplier | id / name | UUID PK / VARCHAR(128) UNIQUE | 供应商（R04 手选） | 软删除 active；uk_supplier_name |
+| purchase_order | id / purchase_no | UUID PK / VARCHAR(32) UNIQUE | 采购单唯一展示号 PO-yyyymmdd-xxxx | sequence_counter 悲观锁生成 |
+| purchase_order | order_id | UUID FK→orders UNIQUE | **一订单一采购单（M）** | uk_purchase_order_order |
+| purchase_order | supplier_id / part_id | UUID FK / UUID FK | 手选供应商、单配件（M） | 引用不校验级联 |
+| purchase_order | quantity / unit_price | INTEGER CHECK>0 / NUMERIC(12,2) CHECK≥0 | 数量与价格快照 | totalAmount 由视图层计算 |
+| purchase_order | status | CHECK IN ('PENDING_ARRIVAL','ARRIVED') | 状态机 | R05 到货时推进 |
 
 ## 规划实体（随迁移逐个登记；对照 03 号规范第 3 节）
 

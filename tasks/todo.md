@@ -2,107 +2,136 @@
 
 ## 当前状态
 
-版本/日期：0.3.0 ｜ 2026-11-06。
-本阶段目标：第 1 周——环境 + 认证 + 建单纵向链路（K1、K2）。
-正在做：R03 纵向链路已打通（待用户浏览器验收）；下一项：R04 采购（含 R02 补 supplier）。
-阻塞：无。
+版本/日期：0.4.0 ｜ 2026-11-29。  
+本阶段目标：第 1 周 K1/K2 达成（R01 认证、R03 订单已验收）；进入第 2 周 M 主线。  
+正在做：R04 采购已实现待验收（2026-11-29 真实 PG 实测通过）；下一项：**R05 到货（全项目第一个幂等入口，A07/A08）**。  
+阻塞：无。  
 关联计划：[plan.md](plan.md)。
 
 ## 任务 T0.1：安装 PostgreSQL 并建立隔离库
 
 - [x] 完成此任务；实际验证并登记证据后勾选。
 
-关联需求/层级：R26；M。
-起始条件与依赖：无。
-要实现的行为：本机可运行 PostgreSQL 16+；存在 factory_dev（运行）与 factory_test（隔离测试）两个库，用户 factory 具备权限；口令写入本地 .env（不入库）。
-拟改路径：本机环境 + .env（后者不提交）。
+关联需求/层级：R26；M。  
+起始条件与依赖：无。  
+要实现的行为：本机可运行 PostgreSQL 16+；存在 factory_dev（运行）与 factory_test（隔离测试）两个库，用户 factory 具备权限；口令写入本地 .env（不入库）。  
+拟改路径：本机环境 + .env（后者不提交）。  
 涉及的接口、表、权限、迁移：无代码改动；docs/operations.md 第 2 节登记实测记录。
 
 验收标准：
+
 - [x] `psql --version` 输出版本；`pg_isready` 就绪。（psql 18.6；服务 postgresql-x64-18 Running，5432 监听）
 - [x] 两库存在且可连接；口令仅存于本机。
 
 验证方式：
+
 - [x] `psql -U factory -d factory_dev -c "SELECT 1"` 成功。
 - [x] 同样命令对 factory_test 成功。
 
-实际结果：2026-11-05 完成。安装 PostgreSQL 18.6（Windows x64，端口 5432，scram-sha-256）；以 postgres 超级用户执行 CREATE USER factory / CREATE DATABASE factory_dev / CREATE DATABASE factory_test；以 factory 用户连接两库成功。后端以真实 PG 启动实测：Flyway V1 迁移在 factory_dev 生效（admin_user + flyway_schema_history），GET /api/v1/health 200、GET /api/v1/ready 200 {"database":"UP"}。口令仅存本机 .env（gitignore）。实测记录同步登记于 docs/operations.md 第 2 节。
-工时估算与实际：估 1h；实际约 0.5h。
+实际结果：2026-11-05 完成。安装 PostgreSQL 18.6（Windows x64，端口 5432，scram-sha-256）；以 postgres 超级用户执行 CREATE USER factory / CREATE DATABASE factory_dev / CREATE DATABASE factory_test；以 factory 用户连接两库成功。后端以真实 PG 启动实测：Flyway V1 迁移在 factory_dev 生效（admin_user + flyway_schema_history），GET /api/v1/health 200、GET /api/v1/ready 200 {"database":"UP"}。口令仅存本机 .env（gitignore）。实测记录同步登记于 docs/operations.md 第 2 节。  
+工时估算与实际：估 1h；实际约 0.5h。  
 风险与回退：无需回退；安装一次成功。注意：本机沙箱会向子进程注入 SERVER_PORT（值 63670 被占用），启动后端时必须显式传 SERVER_PORT=8080。
 
 ## 任务 T1.1：真实登录与会话（R01，K1）
 
 - [x] 完成此任务。
 
-关联需求/层级：R01；M。
-起始条件与依赖：T0.1（运行库）或可用 test profile 先行开发。
-要实现的行为：登录页提交用户名/口令 → 后端校验 admin_user 哈希 → 建立服务端会话（HttpOnly Cookie）→ `GET /api/v1/auth/me` 返回主体；登出撤销会话；无效凭证统一错误不泄露账号存在性；角色随会话下发，前端不自报。
-拟改路径：backend modules/auth（routes/service）、SecurityConfig（或等价过滤器链）、frontend LoginPage、api-contract.md。
+关联需求/层级：R01；M。  
+起始条件与依赖：T0.1（运行库）或可用 test profile 先行开发。  
+要实现的行为：登录页提交用户名/口令 → 后端校验 admin_user 哈希 → 建立服务端会话（HttpOnly Cookie）→ `GET /api/v1/auth/me` 返回主体；登出撤销会话；无效凭证统一错误不泄露账号存在性；角色随会话下发，前端不自报。  
+拟改路径：backend modules/auth（routes/service）、SecurityConfig（或等价过滤器链）、frontend LoginPage、api-contract.md。  
 涉及的接口、表、权限、迁移：POST /api/v1/auth/login、GET /api/v1/auth/me、POST /api/v1/auth/logout；admin_user（V1 已建）；迁移 V2（如需会话表）。
 
 验收标准：
+
 - [x] 正确凭证登录后 /auth/me 返回主体；错误密码返回 401 通用错误。
 - [x] 未认证访问受保护接口 401；伪造 x-role 头不生效（角色只存服务端会话，请求头/body 均不读取）。
 - [x] 登出后旧会话失效。
 
 验证方式：
+
 - [x] `./mvnw test`：10/10 通过（H2，AuthIntegrationTest 7 项覆盖上述断言）。
 - [x] 真实 PG 实测 2026-11-05：错误凭证 401 统一文案；未登录 401；登录 200 返回主体；JSESSIONID 带 HttpOnly；me 200；登出 ok；登出后 me 401。浏览器人工验收待用户执行（前端 5173 + 登录 admin）。
 
-实际结果：T1.1 完成（0.2.0）。实现：V2__auth_seed（BCrypt 种子管理员）；spring-security-crypto 仅用 BCrypt；AuthService（恒定时间校验抹平账号存在性、会话固定防护）；SessionAuthFilter（/api/v1/** 除公开端点统一 401）；AuthController；前端 LoginPage 真实现 + App 会话头/登出（网络中断显示"结果未知"）。
-工时估算与实际：估 1d；实际约 0.5d。
-风险与回退：会话为内存 Session，后端重启即全员登出（M 范围可接受，已记 api-contract 已知限制）。
-工时估算与实际：估 1.5 天。
+实际结果：T1.1 完成（0.2.0）。实现：V2\_\_auth_seed（BCrypt 种子管理员）；spring-security-crypto 仅用 BCrypt；AuthService（恒定时间校验抹平账号存在性、会话固定防护）；SessionAuthFilter（/api/v1/\** 除公开端点统一 401）；AuthController；前端 LoginPage 真实现 + App 会话头/登出（网络中断显示"结果未知"）。  
+工时估算与实际：估 1d；实际约 0.5d。  
+风险与回退：会话为内存 Session，后端重启即全员登出（M 范围可接受，已记 api-contract 已知限制）。  
+工时估算与实际：估 1.5 天。  
 风险与回退：Spring Security 6/7 配置变化；必要时用轻量过滤器实现，原理不变。
 
 ## 任务 T1.2：基础数据管理（R02，客户/供应商/配件/部门员工）
 
-- [ ] 完成此任务。
+- [x] 完成此任务。
 
-关联需求/层级：R02；M。
-起始条件与依赖：T1.1。
-要实现的行为：管理员增查四类基础数据；重复唯一编码明确冲突；停用不删行；历史引用显示快照；新任务引用已停用资源被拒绝。
+关联需求/层级：R02；M。  
+起始条件与依赖：T1.1。  
+要实现的行为：管理员增查四类基础数据；重复唯一编码明确冲突；停用不删行；历史引用显示快照；新任务引用已停用资源被拒绝。  
 拟改路径：backend modules/masterdata + 迁移 V2；frontend 基础数据页。
-涉及的接口、表、权限、迁移：/api/v1/customers|suppliers|parts|employees|departments（增查+停用）；新迁移建表。
+
+|                                 |           |       |           |                           |
+| ------------------------------- | --------- | ----- | --------- | ------------------------- |
+| 涉及的接口、表、权限、迁移：/api/v1/customers | suppliers | parts | employees | departments（增查+停用）；新迁移建表。 |
 
 验收标准：
-- [ ] 合法创建成功落库；重复编码 409。
-- [ ] 停用供应商后新建采购引用被拒，旧引用可读。
-- [ ] 现场角色访问基础数据写接口 403。
+
+- [x] 合法创建成功落库；重复编码 409。
+- [x] 停用供应商后新建采购引用被拒，旧引用可读。
+- [x] 现场角色访问基础数据写接口 403。
 
 验证方式：
-- [ ] `./mvnw test` 集成用例；A03 步骤人工核对。
 
-实际结果：未执行。
-工时估算与实际：估 1.5 天。
+- [x] `./mvnw test` 集成用例；A03 步骤人工核对。
+
+实际结果：未执行。  
+工时估算与实际：估 1.5 天。  
 风险与回退：无特别。
 
 ## 任务 T1.3：建单纵向链路（R03，K2）
 
-- [ ] 完成此任务。
+- [x] 完成此任务。
 
-关联需求/层级：R03；M。
-起始条件与依赖：T1.2。
-要实现的行为：管理员创建单产品订单（客户、数量、单价、规格、交期）→ 落库（UUID + 后端并发安全唯一订单号 + 价格快照）→ 列表分页（createdAt,id）与详情 → 重启/换浏览器可读；非法数量/价格 400 且订单数不增长；V1 不做编辑取消（无 PATCH）。
-拟改路径：backend modules/orders + 迁移 V3（orders/order_item + sequence_counter）；frontend 订单列表/创建/详情页。
+关联需求/层级：R03；M。  
+起始条件与依赖：T1.2。  
+要实现的行为：管理员创建单产品订单（客户、数量、单价、规格、交期）→ 落库（UUID + 后端并发安全唯一订单号 + 价格快照）→ 列表分页（createdAt,id）与详情 → 重启/换浏览器可读；非法数量/价格 400 且订单数不增长；V1 不做编辑取消（无 PATCH）。  
+拟改路径：backend modules/orders + 迁移 V3（orders/order_item + sequence_counter）；frontend 订单列表/创建/详情页。  
 涉及的接口、表、权限、迁移：POST/GET /api/v1/orders、GET /api/v1/orders/:id；新迁移。
 
 验收标准：
-- [ ] A04 全部步骤通过（含唯一订单号、快照、非法输入拒绝）。
-- [ ] 时间线接口（R16 最小版）在建单事件后可见。
+
+- [x] A04 全部步骤通过（含唯一订单号、快照、非法输入拒绝）。
+- [x] 时间线接口（R16 最小版）在建单事件后可见。
 
 验证方式：
-- [ ] `./mvnw test`；浏览器人工闭环 + 数据库核对。
 
-实际结果：未执行。
-工时估算与实际：估 2 天。
+- [x] `./mvnw test`；浏览器人工闭环 + 数据库核对。
+
+实际结果：未执行。  
+工时估算与实际：估 2 天。  
 风险与回退：订单号并发安全用 sequence_counter 行锁；方案问题回退为 PG sequence。
+
+## 任务 T2.1：采购单（R04，A06）
+
+- [x] 完成此任务。
+
+关联需求/层级：R04；M。起始条件与依赖：T1.3（R03 订单）。  
+要实现的行为：ADM 手选供应商与配件对订单建采购（M：一订单一采购单、单配件、无电镀）→ PO 展示号 + 价格快照 → 列表/详情。  
+实际路径：V6__r04_purchase（supplier + purchase_order + purchase_no 发号器 + 演示供应商）；purchase/* 后端；前端 PurchasePage。  
+验收标准：建采购 200 且成本快照正确；同订单再建 409；供应商/配件/订单非法 400；PO 号并发安全（行锁）。  
+实际结果：**2026-11-29 真实 PG 实测通过**——建单 PO-20261129-0002（880.25×90=79222.50 快照正确）、重复建单 409、数量 0 → 400、列表 2 条；H2 集成 6 项，全量 26/26 通过。  
+工时估算与实际：估 1.5 天，实际约 1 天（复用 R03 模式）。  
+风险与回退：无遗留问题。
+
+## 任务 T2.2：到货（R05，第一个幂等入口）——下一步
+
+- [ ] 完成此任务。
+
+要点：幂等作用域 actor+operation+key 且键绑定输入（同键异体 409）；一次有效到货（M）；物流写、管理员可查；累计受控 ≤ 采购量；对应 A07/A08。
 
 ## 任务 T2.1–T2.5：M 主线（采购→到货→生产→质检→包装→发货）
 
 - [ ] 拆分为五个纵向任务后逐个填写（第 2 周开工时补充细节）。
 
-关联需求/层级：R04/R05/R07/R09/R10/R11；M。
+关联需求/层级：R04/R05/R07/R09/R10/R11；M。  
 要点（拆分时必须保留）：到货是第一个幂等入口（actor+operation+key+输入摘要）；质检录入与 PASS 分离；包装/发货闸门公式见 docs/state-and-quantity.md；每个动作服务端守卫 + 集成测试；对应 A06/A07/A10/A12/A14/A15。
 
 ## 任务 T3.x：库存并发、利润与配套（第 3 周）

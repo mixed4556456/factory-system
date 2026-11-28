@@ -26,7 +26,41 @@
 
 每张接口卡必须包含：需求 ID、方法路径、认证、角色与资源范围、请求 schema、请求示例、成功响应、错误码（401/403/404/409/400/413/500 语义）、表来源、事务、幂等作用域与输入绑定、空状态、分页与日期语义、关联验收场景（A 编号）。
 
-已规划的接口族（对应范围矩阵，实现前在此登记卡片）：采购与到货（R04/R05，到货幂等）、生产与反馈（R07/R08）、质检录入与 PASS 决策（R09）、包装/发货（R10/R11）、库存调整与流水（R13/R14/R25）、附件（R17）、导出（R19）、通知（R20）、看板（R21）、异常（R22）、审计（R23）。M 不提供：电镀、导入、撤销、审计检索增强（F 未选）。
+已规划的接口族（对应范围矩阵，实现前在此登记卡片）：到货（R05，全项目第一个幂等入口）、生产与反馈（R07/R08）、质检录入与 PASS 决策（R09）、包装/发货（R10/R11）、库存调整与流水（R13/R14/R25）、附件（R17）、导出（R19）、通知（R20）、看板（R21）、异常（R22）、审计（R23）。M 不提供：电镀、导入、撤销、审计检索增强（F 未选）。
+
+## 接口卡：基础数据（R02 最小集）
+
+- 需求/场景：R02；A03。
+- 方法与路径：`POST/GET /api/v1/customers`、`POST/GET /api/v1/parts`、`POST/GET /api/v1/suppliers`。
+- 认证：登录即可读；写仅 ADMIN（RoleGuard）。
+- 请求 schema：customer/supplier `{name*, contact?, phone?}`；part `{partNo*, name*, spec?}`（* 必填）。
+- 成功响应：`200 {"customer"|"part"|"supplier":{...}}`；列表 `200 {同名复数数组}`（全量，前端过滤 active）。
+- 错误码：重名/重号 `409 DUPLICATE`；字段校验失败 `400 VALIDATION_FAILED`。
+- 表：customer/part/supplier（软删 active）。事务：单写事务。幂等：非幂等入口（重复名由唯一约束兜底）。
+- 空状态：列表返回空数组。关联验收：A03。
+
+## 接口卡：订单（R03，M 单产品）
+
+- 需求/场景：R03；A04、A05。
+- 方法与路径：`POST /api/v1/orders`、`GET /api/v1/orders?keyword=&status=&page=&size=`、`GET /api/v1/orders/{id}`。
+- 认证：创建仅 ADMIN；列表/详情登录即可。
+- 请求 schema：`{customerId*, partId*, quantity*(正整数), unitPrice*(非负,≤2位小数), spec?, dueDate*(YYYY-MM-DD), note?}`。
+- 成功响应：`200 {"order":{...totalAmount}}`（totalAmount=unitPrice×quantity，快照计算）；列表含分页元数据（limit≤100）。
+- 错误码：客户/产品不存在或停用、数量/价格/交期非法 `400`；订单不存在 `404`。
+- 表：orders + sequence_counter（order_no，SELECT FOR UPDATE 串行发号）。幂等：非幂等入口；唯一展示号 uk 兜底。
+- 空状态：`orders:[]`。关联验收：A04、A05。
+
+## 接口卡：采购单（R04，M 一单一采、单配件）
+
+- 需求/场景：R04；A06。
+- 方法与路径：`POST /api/v1/purchase-orders`、`GET /api/v1/purchase-orders?keyword=&page=&size=`、`GET /api/v1/purchase-orders/{id}`。
+- 认证：创建仅 ADMIN（A06）；列表/详情登录即可。
+- 请求 schema：`{orderId*, supplierId*, partId*, quantity*(正整数), unitPrice*(非负,≤2位小数), note?}`。
+- 成功响应：`200 {"purchase":{...totalAmount}}`；初始状态 `PENDING_ARRIVAL`（R05 到货推进为 ARRIVED）。
+- 错误码：订单/供应商/配件不存在或停用、数量/单价非法 `400`；**该订单已存在采购单 `409 ORDER_ALREADY_PURCHASED`**（uk_purchase_order_order 并发兜底）；不存在 `404`。
+- 表：purchase_order + supplier + sequence_counter（purchase_no，SELECT FOR UPDATE）。
+- 事务/幂等：单写事务；非幂等入口（一单一采的唯一性由 409 语义替代幂等键）。
+- 空状态：`purchases:[]`。关联验收：A06。
 
 ### customers / parts（R02 最小集，已实现 0.3.0）
 

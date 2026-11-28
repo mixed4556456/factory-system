@@ -2,7 +2,7 @@
 R01 身份,M,auth/login|logout|me + SessionAuthFilter,admin_user(V1/V2),A01/A02,AuthIntegrationTest 7/7 + 真实PG 7步实测 2026-11-05,已实现待验收
 R02 基础数据,M,customers/parts(POST/GET),customer/part(V3/V4),A03,OrderIntegrationTest+真实PG 2026-11-06,部分实现(最小集)
 R03 业务订单,M,orders(POST/GET/GET:id),orders(V5)+sequence_counter,A04/A05,OrderIntegrationTest 10项+真实PG建单实测 2026-11-06,已实现待验收
-R04 采购,M,待实现:purchase-orders,规划中,A06,待执行,未实现
+R04 采购,M,已实现:purchase-orders(V6)+supplier+前端PurchasePage,purchase_order/supplier,A06,待执行,已实现待验收
 R05 到货,M,待实现:arrivals(幂等),规划中,A07,待执行,未实现
 R06 电镀,M,不适用(页面标明未启用),无,A09(F),不适用,不适用(M)
 R07 生产,M,待实现:production-orders/feedbacks,规划中,A10,待执行,未实现

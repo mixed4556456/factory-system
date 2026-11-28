@@ -1,0 +1,214 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import {
+  listOrders,
+  listSuppliers,
+  listParts,
+  listPurchases,
+  createPurchase,
+  PurchaseView,
+  Supplier,
+  Part,
+  ApiClientError
+} from '../lib/api'
+
+// 采购页（R04 M）：一订单一采购单、单配件、手选供应商、无电镀。守卫在服务端。
+const purchases = ref<PurchaseView[]>([])
+const totalElements = ref(0)
+const keyword = ref('')
+const loading = ref(false)
+const errorMsg = ref('')
+const unknownResult = ref(false)
+
+const orders = ref<{ id: string; orderNo: string }[]>([])
+const suppliers = ref<Supplier[]>([])
+const parts = ref<Part[]>([])
+const showForm = ref(false)
+
+const formOrderId = ref('')
+const formSupplierId = ref('')
+const formPartId = ref('')
+const formQuantity = ref('')
+const formUnitPrice = ref('')
+const submitting = ref(false)
+
+async function refresh() {
+  loading.value = true
+  errorMsg.value = ''
+  unknownResult.value = false
+  try {
+    const res = await listPurchases(keyword.value)
+    purchases.value = res.purchases
+    totalElements.value = res.totalElements
+  } catch (e) {
+    handleApiError(e)
+  } finally {
+    loading.value = false
+  }
+}
+
+function handleApiError(e: unknown) {
+  if (e instanceof ApiClientError) {
+    errorMsg.value = e.message
+    unknownResult.value = e.unknown
+  } else {
+    errorMsg.value = '发生未知错误'
+    unknownResult.value = false
+  }
+}
+
+async function loadFormData() {
+  try {
+    const [o, s, p] = await Promise.all([listOrders('', 0, 100), listSuppliers(), listParts()])
+    // 只允许对尚无采购单的订单建采购（服务端仍有唯一性守卫）
+    const purchased = new Set<string>()
+    purchases.value.forEach(x => purchased.add(x.orderId))
+    orders.value = o.orders.filter(x => !purchased.has(x.id)).map(x => ({ id: x.id, orderNo: x.orderNo }))
+    suppliers.value = s.suppliers.filter(x => x.active)
+    parts.value = p.parts.filter(x => x.active)
+  } catch (e) {
+    handleApiError(e)
+  }
+}
+
+function openForm() {
+  showForm.value = true
+  loadFormData()
+}
+
+async function submitPurchase() {
+  errorMsg.value = ''
+  unknownResult.value = false
+  if (!formOrderId.value || !formSupplierId.value || !formPartId.value) {
+    errorMsg.value = '请选择订单、供应商与配件'
+    return
+  }
+  const qty = Number(formQuantity.value)
+  if (!Number.isInteger(qty) || qty <= 0) {
+    errorMsg.value = '数量必须为正整数'
+    return
+  }
+  const price = Number(formUnitPrice.value)
+  if (Number.isNaN(price) || price < 0) {
+    errorMsg.value = '单价必须为非负数'
+    return
+  }
+  submitting.value = true
+  try {
+    await createPurchase({
+      orderId: formOrderId.value,
+      supplierId: formSupplierId.value,
+      partId: formPartId.value,
+      quantity: qty,
+      unitPrice: price.toFixed(2)
+    })
+    showForm.value = false
+    formOrderId.value = ''
+    formSupplierId.value = ''
+    formPartId.value = ''
+    formQuantity.value = ''
+    formUnitPrice.value = ''
+    await refresh()
+  } catch (e) {
+    handleApiError(e)
+  } finally {
+    submitting.value = false
+  }
+}
+
+onMounted(() => {
+  refresh()
+})
+</script>
+
+<template>
+  <section>
+    <div class="page-head">
+      <h2>采购单</h2>
+      <button @click="openForm">新建采购</button>
+    </div>
+
+    <div class="toolbar">
+      <input
+        v-model="keyword"
+        type="search"
+        placeholder="按采购单号检索（PO-20261106-0001）"
+        @keyup.enter="refresh"
+      />
+      <button @click="refresh">查询</button>
+    </div>
+
+    <p v-if="errorMsg" class="error" :class="{ unknown: unknownResult }" role="alert">{{ errorMsg }}</p>
+
+    <p v-if="loading" class="hint">加载中…</p>
+    <p v-else-if="!purchases.length && !errorMsg" class="hint">暂无采购单。点击"新建采购"创建第一笔。</p>
+
+    <table v-else class="data-table">
+      <thead>
+        <tr>
+          <th>采购单号</th>
+          <th>关联订单</th>
+          <th>供应商</th>
+          <th>配件</th>
+          <th>数量</th>
+          <th>单价</th>
+          <th>采购成本</th>
+          <th>状态</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="p in purchases" :key="p.id">
+          <td>{{ p.purchaseNo }}</td>
+          <td>{{ p.orderNo }}</td>
+          <td>{{ p.supplierName }}</td>
+          <td>{{ p.partNo }} {{ p.partName }}</td>
+          <td>{{ p.quantity }}</td>
+          <td>¥{{ p.unitPrice }}</td>
+          <td>¥{{ p.totalAmount }}</td>
+          <td>{{ p.status === 'PENDING_ARRIVAL' ? '待到货' : '已到货' }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="hint" v-if="purchases.length">共 {{ totalElements }} 条</p>
+
+    <div v-if="showForm" class="order-form">
+      <h3>新建采购（每张订单仅一张采购单）</h3>
+      <p class="hint" v-if="!orders.length">暂无可选订单：每张订单只能对应一张采购单，已有采购单的订单不再显示。</p>
+      <form @submit.prevent="submitPurchase">
+        <label>
+          订单
+          <select v-model="formOrderId">
+            <option value="" disabled>请选择订单</option>
+            <option v-for="o in orders" :key="o.id" :value="o.id">{{ o.orderNo }}</option>
+          </select>
+        </label>
+        <label>
+          供应商
+          <select v-model="formSupplierId">
+            <option value="" disabled>请选择供应商</option>
+            <option v-for="s in suppliers" :key="s.id" :value="s.id">{{ s.name }}</option>
+          </select>
+        </label>
+        <label>
+          配件
+          <select v-model="formPartId">
+            <option value="" disabled>请选择配件</option>
+            <option v-for="p in parts" :key="p.id" :value="p.id">{{ p.partNo }} {{ p.name }}</option>
+          </select>
+        </label>
+        <label>
+          数量（正整数）
+          <input v-model="formQuantity" type="number" min="1" step="1" />
+        </label>
+        <label>
+          单价（元，最多两位小数）
+          <input v-model="formUnitPrice" type="number" min="0" step="0.01" />
+        </label>
+        <div class="form-actions">
+          <button type="submit" :disabled="submitting">{{ submitting ? '提交中…' : '提交' }}</button>
+          <button type="button" class="secondary" @click="showForm = false">取消</button>
+        </div>
+      </form>
+    </div>
+  </section>
+</template>

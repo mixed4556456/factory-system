@@ -43,6 +43,7 @@ onMounted(refreshUser)
       <nav>
         <RouterLink to="/">首页</RouterLink>
         <RouterLink to="/orders">订单</RouterLink>
+        <RouterLink to="/purchases">采购</RouterLink>
         <template v-if="checked && user">
           <span class="user-chip">{{ user.username }}（{{ user.role }}）</span>
           <button class="link-btn" @click="onLogout">登出</button>

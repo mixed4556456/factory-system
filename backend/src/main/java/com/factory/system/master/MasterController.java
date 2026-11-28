@@ -29,10 +29,12 @@ public class MasterController {
 
     private final CustomerRepository customers;
     private final PartRepository parts;
+    private final SupplierRepository suppliers;
 
-    public MasterController(CustomerRepository customers, PartRepository parts) {
+    public MasterController(CustomerRepository customers, PartRepository parts, SupplierRepository suppliers) {
         this.customers = customers;
         this.parts = parts;
+        this.suppliers = suppliers;
     }
 
     public record CustomerRequest(@NotBlank @Size(max = 128) String name,
@@ -43,6 +45,14 @@ public class MasterController {
     public record PartRequest(@NotBlank @Size(max = 64) String partNo,
                               @NotBlank @Size(max = 128) String name,
                               @Size(max = 255) String spec) {
+    }
+
+    public record SupplierRequest(@NotBlank @Size(max = 128) String name,
+                                  @Size(max = 64) String contact,
+                                  @Size(max = 32) String phone) {
+    }
+
+    public record SupplierView(UUID id, String name, String contact, String phone, boolean active) {
     }
 
     public record CustomerView(UUID id, String name, String contact, String phone, boolean active) {
@@ -94,6 +104,31 @@ public class MasterController {
         return Map.of("part", toPartView(saved));
     }
 
+    @PostMapping("/suppliers")
+    @Transactional
+    public Map<String, Object> createSupplier(@Valid @RequestBody SupplierRequest body, HttpServletRequest request) {
+        RoleGuard.requireRole(request, "ADMIN");
+        if (suppliers.findByName(body.name().trim()).isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT, "DUPLICATE", "供应商名称已存在");
+        }
+        var entity = new SupplierEntity();
+        entity.setId(UUID.randomUUID());
+        entity.setName(body.name().trim());
+        entity.setContact(emptyToNull(body.contact()));
+        entity.setPhone(emptyToNull(body.phone()));
+        entity.setActive(true);
+        entity.setCreatedAt(OffsetDateTime.now());
+        var saved = suppliers.save(entity);
+        return Map.of("supplier", toSupplierView(saved));
+    }
+
+    @GetMapping("/suppliers")
+    public Map<String, Object> listSuppliers() {
+        List<SupplierView> list = suppliers.findAll(Sort.by(Sort.Direction.ASC, "name"))
+                .stream().map(MasterController::toSupplierView).toList();
+        return Map.of("suppliers", list);
+    }
+
     @GetMapping("/parts")
     public Map<String, Object> listParts() {
         List<PartView> list = parts.findAll(Sort.by(Sort.Direction.ASC, "partNo"))
@@ -111,5 +146,9 @@ public class MasterController {
 
     private static PartView toPartView(PartEntity e) {
         return new PartView(e.getId(), e.getPartNo(), e.getName(), e.getSpec(), e.isActive());
+    }
+
+    private static SupplierView toSupplierView(SupplierEntity e) {
+        return new SupplierView(e.getId(), e.getName(), e.getContact(), e.getPhone(), e.isActive());
     }
 }

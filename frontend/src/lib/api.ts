@@ -152,6 +152,26 @@ export function listParts(): Promise<{ parts: Part[] }> {
   return apiRequest('/parts', { credentials: 'include' })
 }
 
+export interface Supplier {
+  id: string
+  name: string
+  contact: string | null
+  phone: string | null
+  active: boolean
+}
+
+export function listSuppliers(): Promise<{ suppliers: Supplier[] }> {
+  return apiRequest('/suppliers', { credentials: 'include' })
+}
+
+export function createSupplier(name: string, contact: string, phone: string): Promise<{ supplier: Supplier }> {
+  return apiRequest('/suppliers', {
+    method: 'POST',
+    credentials: 'include',
+    body: JSON.stringify({ name, contact, phone })
+  })
+}
+
 export function createPart(partNo: string, name: string, spec: string): Promise<{ part: Part }> {
   return apiRequest('/parts', {
     method: 'POST',
@@ -204,6 +224,52 @@ export function createOrder(body: {
   note?: string
 }): Promise<{ order: OrderView }> {
   return apiRequest('/orders', {
+    method: 'POST',
+    credentials: 'include',
+    body: JSON.stringify(body)
+  })
+}
+
+// ---- 采购（R04，M：一订单一采购单、单配件、手选供应商）----
+
+export interface PurchaseView {
+  id: string
+  purchaseNo: string
+  orderId: string
+  orderNo: string
+  supplierId: string
+  supplierName: string
+  partId: string
+  partNo: string
+  partName: string
+  quantity: number
+  unitPrice: string
+  totalAmount: string
+  note: string | null
+  status: string
+  createdAt: string
+}
+
+export interface PurchaseListResult {
+  purchases: PurchaseView[]
+  totalElements: number
+}
+
+export function listPurchases(keyword: string, page = 0, size = 20): Promise<PurchaseListResult> {
+  const params = new URLSearchParams({ page: String(page), size: String(size) })
+  if (keyword.trim()) params.set('keyword', keyword.trim())
+  return apiRequest(`/purchase-orders?${params.toString()}`, { credentials: 'include' })
+}
+
+export function createPurchase(body: {
+  orderId: string
+  supplierId: string
+  partId: string
+  quantity: number
+  unitPrice: string
+  note?: string
+}): Promise<{ purchase: PurchaseView }> {
+  return apiRequest('/purchase-orders', {
     method: 'POST',
     credentials: 'include',
     body: JSON.stringify(body)

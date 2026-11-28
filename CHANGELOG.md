@@ -2,6 +2,22 @@
 
 格式参考 Keep a Changelog；每个交付版本一节，含迁移提示。
 
+## [0.4.0] - 2026-11-29（R04 采购 + R03 验收）
+
+### 新增
+
+- 迁移 V6__r04_purchase：supplier 表（软删+唯一）、purchase_order 表（一订单一采购单 uk_purchase_order_order、状态机 CHECK、数量/价格约束）、purchase_no 发号器行、演示供应商（幂等 seed）。
+- 后端采购（R04 M）：POST /purchase-orders（ADM；守卫：订单存在且未采购否则 409 ORDER_ALREADY_PURCHASED、供应商/配件存在且启用否则 400、数量正整数/单价两位小数）；GET 列表（PO 前缀检索+分页）与详情（404）。状态机 PENDING_ARRIVAL→ARRIVED（R05 推进）。
+- 基础数据补 supplier：POST/GET /suppliers（写仅 ADMIN）。
+- 前端：PurchasePage（列表+检索+建采购表单，仅显示尚无采购单的订单）；导航加"采购"。
+- 测试：PurchaseIntegrationTest 6 项，全量 26/26 通过（H2）。
+- 运维：backend/start-dev.ps1 一键启动（含 DB 环境变量）；README 启动命令修正（DB_PASSWORD 必填、PowerShell/Git Bash 双语法）。
+- 已知坑记录：H2 不支持 TIMESTAMPTZ 缩写（迁移统一 TIMESTAMP WITH TIME ZONE）；新测试类必须 @ActiveProfiles("test")，否则连上真实 PG 报 SCRAM 错。
+
+### 实测（真实 PG，2026-11-29）
+
+- V6 迁移自动执行；建采购 200（PO-20261129-0002，成本快照 880.25×90=79222.50 正确）；同订单重复建采购 409；非法数量 400；列表 2 条；前端 5173 可访问。R03 由用户浏览器验收通过（已验收）。
+
 ## [0.3.0] - 2026-11-06（R03 纵向链路）
 
 ### 新增
