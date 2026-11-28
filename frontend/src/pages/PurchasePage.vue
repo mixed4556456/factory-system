@@ -6,13 +6,15 @@ import {
   listParts,
   listPurchases,
   createPurchase,
+  registerArrival,
+  newIdempotencyKey,
   PurchaseView,
   Supplier,
   Part,
   ApiClientError
 } from '../lib/api'
 
-// 采购页（R04 M）：一订单一采购单、单配件、手选供应商、无电镀。守卫在服务端。
+// 采购页（R04 M + R05 到货登记）。守卫与幂等在服务端；前端只负责复用幂等键。
 const purchases = ref<PurchaseView[]>([])
 const totalElements = ref(0)
 const keyword = ref('')
@@ -31,6 +33,14 @@ const formPartId = ref('')
 const formQuantity = ref('')
 const formUnitPrice = ref('')
 const submitting = ref(false)
+
+// 到货登记（R05）：一次业务意图一个键，"结果未知"时保留键重试
+const arrivalTarget = ref<PurchaseView | null>(null)
+const arrivalQuantity = ref('')
+const arrivalNote = ref('')
+const arrivalKey = ref('')
+const arrivalSubmitting = ref(false)
+const arrivalResultMsg = ref('')
 
 async function refresh() {
   loading.value = true
@@ -74,6 +84,48 @@ async function loadFormData() {
 function openForm() {
   showForm.value = true
   loadFormData()
+}
+
+function openArrival(p: PurchaseView) {
+  arrivalTarget.value = p
+  arrivalQuantity.value = ''
+  arrivalNote.value = ''
+  arrivalResultMsg.value = ''
+  arrivalKey.value = newIdempotencyKey()
+}
+
+async function submitArrival() {
+  errorMsg.value = ''
+  unknownResult.value = false
+  arrivalResultMsg.value = ''
+  if (!arrivalTarget.value) return
+  const qty = Number(arrivalQuantity.value)
+  if (!Number.isInteger(qty) || qty <= 0) {
+    errorMsg.value = '到货数量必须为正整数'
+    return
+  }
+  arrivalSubmitting.value = true
+  try {
+    const res = await registerArrival({
+      purchaseOrderId: arrivalTarget.value.id,
+      quantity: qty,
+      note: arrivalNote.value.trim() || undefined
+    }, arrivalKey.value)
+    const a = res.arrival
+    arrivalResultMsg.value = (a.replayed ? '（重试命中原记录，未重复计入）' : '')
+      + `已登记：累计 ${a.arrivalAccumulated}/${a.purchaseQuantity}`
+      + (a.purchaseStatus === 'ARRIVED' ? '，采购单已完成到货' : '')
+    arrivalTarget.value = null
+    await refresh()
+  } catch (e) {
+    handleApiError(e)
+    // 结果未知时保留同一个幂等键，用户重试即重放同一业务意图；明确失败（如 400）换新键
+    if (!(e instanceof ApiClientError) || !e.unknown) {
+      arrivalKey.value = newIdempotencyKey()
+    }
+  } finally {
+    arrivalSubmitting.value = false
+  }
 }
 
 async function submitPurchase() {
@@ -154,6 +206,7 @@ onMounted(() => {
           <th>单价</th>
           <th>采购成本</th>
           <th>状态</th>
+          <th>操作</th>
         </tr>
       </thead>
       <tbody>
@@ -166,10 +219,34 @@ onMounted(() => {
           <td>¥{{ p.unitPrice }}</td>
           <td>¥{{ p.totalAmount }}</td>
           <td>{{ p.status === 'PENDING_ARRIVAL' ? '待到货' : '已到货' }}</td>
+          <td>
+            <button v-if="p.status === 'PENDING_ARRIVAL'" class="link-btn" @click="openArrival(p)">登记到货</button>
+          </td>
         </tr>
       </tbody>
     </table>
     <p class="hint" v-if="purchases.length">共 {{ totalElements }} 条</p>
+
+    <div v-if="arrivalTarget" class="order-form">
+      <h3>登记到货（{{ arrivalTarget.purchaseNo }}，采购 {{ arrivalTarget.quantity }} 件）</h3>
+      <p class="hint">网络异常时请勿重复提交新请求——直接重试，系统会复用同一次业务意图（幂等）。</p>
+      <form @submit.prevent="submitArrival">
+        <label>
+          本次到货数量（正整数）
+          <input v-model="arrivalQuantity" type="number" min="1" step="1" />
+        </label>
+        <label>
+          备注（可选）
+          <input v-model="arrivalNote" type="text" maxlength="255" />
+        </label>
+        <div class="form-actions">
+          <button type="submit" :disabled="arrivalSubmitting">{{ arrivalSubmitting ? '提交中…' : '登记' }}</button>
+          <button type="button" class="secondary" @click="arrivalTarget = null">取消</button>
+        </div>
+      </form>
+    </div>
+
+    <p v-if="arrivalResultMsg" class="hint" role="status">{{ arrivalResultMsg }}</p>
 
     <div v-if="showForm" class="order-form">
       <h3>新建采购（每张订单仅一张采购单）</h3>

@@ -2,6 +2,25 @@
 
 格式参考 Keep a Changelog；每个交付版本一节，含迁移提示。
 
+## [0.5.0] - 2026-11-29（R05 到货 + R25 幂等入口）
+
+### 新增
+
+- 迁移 V7__r05_arrival：arrival_record（正量 CHECK、操作者留痕、累计受控）+ idempotency_request（actor+operation+key 联合唯一 uk_idempotency、SHA-256 输入摘要、result_id 与业务同事务）。
+- 后端到货（R05 M + R25）：POST /arrivals（仅 LOGISTICS；Idempotency-Key 必填；同键同体重放原结果 replayed=true、同键异体 409 IDEMPOTENCY_CONFLICT、进行中 409 IDEMPOTENCY_IN_PROGRESS；采购单行级悲观锁防并发超量；累计达量推进 ARRIVED）；GET /arrivals（按采购单筛选）。
+- 前端：采购页内"登记到货"表单——newIdempotencyKey 生成一次业务意图键；网络异常（结果未知）保留同键重试、明确失败换新键。
+- 测试：ArrivalIntegrationTest 7 项（复刻 A07：含 JdbcTemplate 造 LOGISTICS/PRODUCTION 测试用户），全量 33/33 通过（H2）。
+- 测试辅助：tests/verify-r04.sh、tests/verify-r05.sh 真实环境验证脚本。
+
+### 实测（真实 PG，2026-11-29，A07 全流程）
+
+- 键 K 登记 100 件 → 200（累计 100/100，采购单 ARRIVED）；同键重试两次 → 200 且**原记录 ID 不变**、replayed=true、累计不重复计；同键异体 → 409 IDEMPOTENCY_CONFLICT；PRODUCTION → 403；数量 0/-1 → 400；数据库 arrival=1、idem=1（只计一次）。
+- 附带验证：同一幂等键指向不同采购单（不同资源）同样 409——输入摘要绑定资源 ID 生效。
+
+### 修复
+
+- 关键实现坑：JPA 对非自增主键实体 save() 走 merge()（返回托管副本），save 之后再改原对象不会持久化——幂等记录曾因此卡在 IN_PROGRESS；修正为业务守卫通过后一次性以终态写入。
+
 ## [0.4.0] - 2026-11-29（R04 采购 + R03 验收）
 
 ### 新增

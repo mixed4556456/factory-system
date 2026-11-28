@@ -35,7 +35,12 @@
 | purchase_order | order_id | UUID FK→orders UNIQUE | **一订单一采购单（M）** | uk_purchase_order_order |
 | purchase_order | supplier_id / part_id | UUID FK / UUID FK | 手选供应商、单配件（M） | 引用不校验级联 |
 | purchase_order | quantity / unit_price | INTEGER CHECK>0 / NUMERIC(12,2) CHECK≥0 | 数量与价格快照 | totalAmount 由视图层计算 |
-| purchase_order | status | CHECK IN ('PENDING_ARRIVAL','ARRIVED') | 状态机 | R05 到货时推进 |
+| purchase_order | status | CHECK IN ('PENDING_ARRIVAL','ARRIVED') | 状态机 | R05 到货推进：累计达量即 ARRIVED |
+| arrival_record | id / purchase_order_id | UUID PK / FK→purchase_order | 到货记录 | quantity CHECK>0；累计受控由服务端行锁守卫 |
+| arrival_record | quantity / arrived_by / arrived_at | INTEGER / UUID / TIMESTAMPTZ | 正量、操作者、时间 | SUM ≤ 采购量 |
+| idempotency_request | actor_id / operation / idem_key | UUID / VARCHAR(64) / VARCHAR(128) | 幂等作用域三段 | uk_idempotency 联合唯一 |
+| idempotency_request | request_hash | VARCHAR(64) | 规范化输入摘要（SHA-256） | 同键异体 → 409 IDEMPOTENCY_CONFLICT |
+| idempotency_request | result_id / status | UUID / CHECK('COMPLETED') | 与业务同事务保存的结果 | 同键同体重放原结果（replayed） |
 
 ## 规划实体（随迁移逐个登记；对照 03 号规范第 3 节）
 

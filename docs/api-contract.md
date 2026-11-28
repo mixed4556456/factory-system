@@ -26,7 +26,20 @@
 
 每张接口卡必须包含：需求 ID、方法路径、认证、角色与资源范围、请求 schema、请求示例、成功响应、错误码（401/403/404/409/400/413/500 语义）、表来源、事务、幂等作用域与输入绑定、空状态、分页与日期语义、关联验收场景（A 编号）。
 
-已规划的接口族（对应范围矩阵，实现前在此登记卡片）：到货（R05，全项目第一个幂等入口）、生产与反馈（R07/R08）、质检录入与 PASS 决策（R09）、包装/发货（R10/R11）、库存调整与流水（R13/R14/R25）、附件（R17）、导出（R19）、通知（R20）、看板（R21）、异常（R22）、审计（R23）。M 不提供：电镀、导入、撤销、审计检索增强（F 未选）。
+已规划的接口族（对应范围矩阵，实现前在此登记卡片）：生产与反馈（R07/R08）、质检录入与 PASS 决策（R09）、包装/发货（R10/R11）、库存调整与流水（R13/R14/R25）、附件（R17）、导出（R19）、通知（R20）、看板（R21）、异常（R22）、审计（R23）。M 不提供：电镀、导入、撤销、审计检索增强（F 未选）。
+
+## 接口卡：到货（R05，M 一次有效到货 + R25 全项目第一个幂等入口）
+
+- 需求/场景：R05/R25；A07。
+- 方法与路径：`POST /api/v1/arrivals`、`GET /api/v1/arrivals?purchaseOrderId=`。
+- 认证：登记仅 LOGISTICS（A07：物流写、管理员可查）；列表登录即可。
+- 请求头：**`Idempotency-Key` 必填**（128 字符内；一次业务意图一个键，重试复用）。
+- 请求 schema：`{purchaseOrderId*(UUID), quantity*(正整数), note?}`。
+- 幂等语义（R25）：作用域 actor+operation+key（uk_idempotency 联合唯一）；规范化摘要绑定 purchaseOrderId+quantity+note；同键同体 → 200 重放原结果（`replayed:true`，原记录 ID 不变，不重复计累计）；同键异体 → `409 IDEMPOTENCY_CONFLICT`；进行中（并发同键）→ `409 IDEMPOTENCY_IN_PROGRESS`。成功结果与业务同事务保存；业务校验失败全回滚，同键可修正后重试。
+- 成功响应：`200 {"arrival":{id, purchaseNo, quantity, arrivalAccumulated, purchaseQuantity, purchaseStatus, replayed}}`；累计达采购量时 purchaseStatus=ARRIVED。
+- 错误码：数量非法 `400 VALIDATION_FAILED`；缺幂等键 `400`；超采购量 `400 QUANTITY_EXCEEDS_PURCHASE`；已完成到货再登记 `409 PURCHASE_ALREADY_ARRIVED`；非物流 `403 FORBIDDEN`；采购单不存在 `404`。
+- 表：arrival_record + idempotency_request；采购单行级悲观锁（SELECT FOR UPDATE）防并发超量。
+- 关联验收：A07（A08 部分到货属 F，累计接口已兼容）。
 
 ## 接口卡：基础数据（R02 最小集）
 

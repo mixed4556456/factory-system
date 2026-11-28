@@ -275,3 +275,46 @@ export function createPurchase(body: {
     body: JSON.stringify(body)
   })
 }
+
+// ---- 到货（R05，全项目第一个幂等入口：Idempotency-Key 必填）----
+
+export interface ArrivalView {
+  id: string
+  purchaseOrderId: string
+  purchaseNo: string
+  quantity: number
+  arrivedBy: string
+  arrivedAt: string
+  note: string | null
+  arrivalAccumulated: number
+  purchaseQuantity: number
+  purchaseStatus: string
+  replayed: boolean
+}
+
+/**
+ * 登记到货。幂等语义：
+ * - 同一次业务意图（同一张采购单的这一次到货）在重试时必须复用同一个 Idempotency-Key；
+ * - 同键同体 → 返回原到货记录（replayed=true），不重复计累计；
+ * - 同键异体 → 409 IDEMPOTENCY_CONFLICT；
+ * - 网络中断（unknown=true）时结果未知，禁止换新键重发。
+ */
+export function registerArrival(body: {
+  purchaseOrderId: string
+  quantity: number
+  note?: string
+}, idempotencyKey: string): Promise<{ arrival: ArrivalView }> {
+  return apiRequest('/arrivals', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify(body)
+  })
+}
+
+/** 为一次新的到货业务意图生成稳定随机键（UUID）。 */
+export function newIdempotencyKey(): string {
+  return typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `k-${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
