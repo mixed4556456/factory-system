@@ -41,6 +41,19 @@
 - 表：arrival_record + idempotency_request；采购单行级悲观锁（SELECT FOR UPDATE）防并发超量。
 - 关联验收：A07（A08 部分到货属 F，累计接口已兼容）。
 
+## 接口卡：生产（R07 下发与反馈 + R08 单价开关，已实现 0.6.0）
+
+- 需求/场景：R07/R08；A10、A02。
+- 方法与路径：`POST /api/v1/production-tasks`、`GET /api/v1/production-tasks`、`GET /api/v1/production-tasks/{id}`、`GET /api/v1/production-tasks/{id}/feedbacks`、`POST /api/v1/production-tasks/{id}/feedback`、`POST /api/v1/production-tasks/{id}/price-visibility`。
+- 认证与资源范围：下发与单价开关仅 ADMIN；反馈仅 PRODUCTION（须有有效员工档案且属于任务部门）；查询登录即可，但 PRODUCTION 仅见本部门任务（其他部门详情/反馈列表 403），且 **unitPrice 由服务端按 R08 裁剪**：ADM 恒可见；PRODUCTION 仅当该任务 `priceVisible=true`；LOG/QC/PACK 恒为 null。
+- 下发请求 schema：`{orderId*, process*(≤128), departmentId*, employeeId*, quantity*(正整数), unitPrice*(非负,≤2位小数), dueDate*(YYYY-MM-DD), priceVisible?(默认 false)}`。
+- 下发守卫：订单存在且**采购全部到货**（purchase_order.status=ARRIVED，否则 `400 ORDER_NOT_ARRIVED`）；一订单一任务 `409 PRODUCTION_TASK_EXISTS`（uk_production_task_order 并发兜底）；部门/员工存在且启用 `400`；员工不属于目标部门 `400 EMPLOYEE_DEPARTMENT_MISMATCH`。成功 200 `{"task":{...}}`，订单状态 ARRIVED→IN_PRODUCTION。
+- 反馈请求 schema：`{quantity*(正整数), note?}`。守卫：任务 `404`；无员工档案/停用 `403`；跨部门 `403`；任务已完成 `409 TASK_ALREADY_COMPLETED`；累计+本次 > 任务量 `409 QUANTITY_EXCEEDS_TASK`（行级悲观锁防并发超量）。成功 200 `{"feedback":{...feedbackAccumulated, taskQuantity, taskStatus}}`；累计满推进任务 FEEDBACK_DONE。
+- 单价开关请求：`{visible*(布尔)}`，仅 ADMIN；成功返回裁剪后的任务视图（ADM 视角）。
+- 任务号：`PT-yyyymmdd-xxxx`，sequence_counter('production_no') 行锁发号。幂等：非幂等入口（累计受控由 409 守卫）。
+- 基础数据依赖：`POST/GET /api/v1/departments`（`{code*, name*}`，重码 409）、`POST/GET /api/v1/employees`（`{username*(PRODUCTION 账号), name*, departmentId*}`，一账号一档案 409，部门须有效）。写仅 ADMIN，读登录即可。
+- 空状态：`tasks:[]`（PRODUCTION 无档案时亦为空）。关联验收：A10、A02。
+
 ## 接口卡：基础数据（R02 最小集）
 
 - 需求/场景：R02；A03。

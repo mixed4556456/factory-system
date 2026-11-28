@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | PENDING_PURCHASE | PURCHASING | 合法采购单创建 | 已实现（2026-11-29 实测） |
 | PENDING_ARRIVAL（采购） | ARRIVED | 到货累计达到采购量（服务端行锁守卫） | 已实现（2026-11-29 实测） |
-| PURCHASING | IN_PRODUCTION | 采购全部到货后管理员下发 | 未实现 |
+| PURCHASING | IN_PRODUCTION | 采购全部到货后管理员下发 | 已实现（2026-11-29 实测） |
 | IN_PRODUCTION | PENDING_QC | 管理员下发质检（指定有效可检产量） | 未实现 |
 | PENDING_QC | QC_DONE | 品控录入全合格 + 管理员 PASS | 未实现 |
 | QC_DONE | PACKING | 有放行合格量且管理员下发包装 | 未实现 |
@@ -33,8 +33,9 @@
 | 创建订单 | ADM | 有效客户 | 数量非正整数/价格非法/交期缺失 → 400 | **已实现**（V5/OrderService；测试 OrderIntegrationTest） |
 | 创建采购 | ADM | 订单存在且未采购（M 一单一采，uk 兜底并发） | 已实现：供应商/配件不存在或停用→400；订单已有采购单→409；数量/单价非法→400（2026-11-29 实测） |
 | 登记到货 | LOG | 采购存在；幂等键（actor+operation+key+输入摘要） | 超采购量 400 QUANTITY_EXCEEDS_PURCHASE；同键异体 409 IDEMPOTENCY_CONFLICT；非物流 403；数量非法 400 | 已实现（2026-11-29 A07 全流程实测） |
-| 下发生产 | ADM | 采购全部到货 | 员工不属于部门 → 400 | 未实现 |
-| 生产反馈 | PRO（本部门） | 任务已下发未反馈 | 跨部门 403；超量 409 | 未实现 |
+| 下发生产 | ADM | 采购全部到货（purchase ARRIVED） | 一订单一任务 409；员工不属于部门 400 EMPLOYEE_DEPARTMENT_MISMATCH；未到货 400 ORDER_NOT_ARRIVED | **已实现**（V8/ProductionService；测试 ProductionIntegrationTest；真实 PG 2026-11-29 实测） |
+| 生产反馈 | PRO（本部门） | 任务已下发未完成 | 跨部门 403；超量 409 QUANTITY_EXCEEDS_TASK；0 量 400；行锁累计 | **已实现**（同上；累计满推进 FEEDBACK_DONE） |
+| 单价开关 | ADM | 任务存在 | 非 ADM 403 | **已实现**（R08：服务端 priceFor 裁剪，真实 PG A02 实测） |
 | 下发质检 | ADM | 生产任务有效 | 重复下发 409 | 未实现 |
 | 质检录入 | QC | 质检已下发 | 数量不等式不成立 400；未下发 409 | 未实现 |
 | PASS 决策 | ADM | QC 已录入全合格 | 重复 PASS 不再增加放行量 | 未实现 |

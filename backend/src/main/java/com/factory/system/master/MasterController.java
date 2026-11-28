@@ -1,10 +1,13 @@
 package com.factory.system.master;
 
+import com.factory.system.auth.AdminUserEntity;
+import com.factory.system.auth.AdminUserRepository;
 import com.factory.system.auth.RoleGuard;
 import com.factory.system.common.web.ApiException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -30,11 +33,19 @@ public class MasterController {
     private final CustomerRepository customers;
     private final PartRepository parts;
     private final SupplierRepository suppliers;
+    private final DepartmentRepository departments;
+    private final EmployeeRepository employees;
+    private final AdminUserRepository adminUsers;
 
-    public MasterController(CustomerRepository customers, PartRepository parts, SupplierRepository suppliers) {
+    public MasterController(CustomerRepository customers, PartRepository parts, SupplierRepository suppliers,
+                            DepartmentRepository departments, EmployeeRepository employees,
+                            AdminUserRepository adminUsers) {
         this.customers = customers;
         this.parts = parts;
         this.suppliers = suppliers;
+        this.departments = departments;
+        this.employees = employees;
+        this.adminUsers = adminUsers;
     }
 
     public record CustomerRequest(@NotBlank @Size(max = 128) String name,
@@ -53,6 +64,22 @@ public class MasterController {
     }
 
     public record SupplierView(UUID id, String name, String contact, String phone, boolean active) {
+    }
+
+    public record DepartmentRequest(@NotBlank @Size(max = 32) String code,
+                                    @NotBlank @Size(max = 128) String name) {
+    }
+
+    public record DepartmentView(UUID id, String code, String name, boolean active) {
+    }
+
+    public record EmployeeRequest(@NotBlank String username,
+                                  @NotBlank @Size(max = 128) String name,
+                                  @NotNull UUID departmentId) {
+    }
+
+    public record EmployeeView(UUID id, UUID adminUserId, String username, String name,
+                               UUID departmentId, String departmentName, boolean active) {
     }
 
     public record CustomerView(UUID id, String name, String contact, String phone, boolean active) {
@@ -134,6 +161,89 @@ public class MasterController {
         List<PartView> list = parts.findAll(Sort.by(Sort.Direction.ASC, "partNo"))
                 .stream().map(MasterController::toPartView).toList();
         return Map.of("parts", list);
+    }
+
+    // ---------- 部门 / 员工（R07 生产前置基础数据；R08 部门资源范围依据） ----------
+
+    @PostMapping("/departments")
+    @Transactional
+    public Map<String, Object> createDepartment(@Valid @RequestBody DepartmentRequest body,
+                                                HttpServletRequest request) {
+        RoleGuard.requireRole(request, "ADMIN");
+        if (departments.findByCode(body.code().trim()).isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT, "DUPLICATE", "部门编码已存在");
+        }
+        var entity = new DepartmentEntity();
+        entity.setId(UUID.randomUUID());
+        entity.setCode(body.code().trim());
+        entity.setName(body.name().trim());
+        entity.setActive(true);
+        entity.setCreatedAt(OffsetDateTime.now());
+        var saved = departments.save(entity);
+        return Map.of("department", toDepartmentView(saved));
+    }
+
+    @GetMapping("/departments")
+    public Map<String, Object> listDepartments(HttpServletRequest request) {
+        RoleGuard.require(request);
+        List<DepartmentView> list = departments.findAll(Sort.by(Sort.Direction.ASC, "code"))
+                .stream().map(MasterController::toDepartmentView).toList();
+        return Map.of("departments", list);
+    }
+
+    @PostMapping("/employees")
+    @Transactional
+    public Map<String, Object> createEmployee(@Valid @RequestBody EmployeeRequest body,
+                                              HttpServletRequest request) {
+        RoleGuard.requireRole(request, "ADMIN");
+        AdminUserEntity user = adminUsers.findByUsername(body.username().trim()).orElse(null);
+        if (user == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "系统账号不存在");
+        }
+        if (!"PRODUCTION".equals(user.getRole())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED",
+                    "仅生产（PRODUCTION）账号可建员工档案");
+        }
+        if (employees.findByAdminUserId(user.getId()).isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT, "DUPLICATE", "该账号已有员工档案");
+        }
+        DepartmentEntity department = departments.findById(body.departmentId()).orElse(null);
+        if (department == null || !department.isActive()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "部门不存在或已停用");
+        }
+        var entity = new EmployeeEntity();
+        entity.setId(UUID.randomUUID());
+        entity.setAdminUserId(user.getId());
+        entity.setName(body.name().trim());
+        entity.setDepartmentId(department.getId());
+        entity.setActive(true);
+        entity.setCreatedAt(OffsetDateTime.now());
+        var saved = employees.save(entity);
+        return Map.of("employee", toEmployeeView(saved, user, department));
+    }
+
+    @GetMapping("/employees")
+    public Map<String, Object> listEmployees(HttpServletRequest request) {
+        RoleGuard.require(request);
+        List<EmployeeView> list = employees.findAll(Sort.by(Sort.Direction.ASC, "name")).stream()
+                .map(e -> {
+                    var user = adminUsers.findById(e.getAdminUserId()).orElse(null);
+                    var dept = departments.findById(e.getDepartmentId()).orElse(null);
+                    return new EmployeeView(e.getId(), e.getAdminUserId(),
+                            user == null ? "-" : user.getUsername(), e.getName(),
+                            e.getDepartmentId(), dept == null ? "-" : dept.getName(), e.isActive());
+                }).toList();
+        return Map.of("employees", list);
+    }
+
+    private static DepartmentView toDepartmentView(DepartmentEntity e) {
+        return new DepartmentView(e.getId(), e.getCode(), e.getName(), e.isActive());
+    }
+
+    private static EmployeeView toEmployeeView(EmployeeEntity e, AdminUserEntity user,
+                                               DepartmentEntity department) {
+        return new EmployeeView(e.getId(), e.getAdminUserId(), user.getUsername(), e.getName(),
+                e.getDepartmentId(), department.getName(), e.isActive());
     }
 
     private static String emptyToNull(String s) {

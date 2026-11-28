@@ -2,6 +2,27 @@
 
 格式参考 Keep a Changelog；每个交付版本一节，含迁移提示。
 
+## [0.6.0] - 2026-11-29（R07 生产下发与反馈 + R08 单价开关）
+
+### 新增
+
+- 迁移 V8__r07_production：department/employee（R07 前置基础数据：部门唯一编码、员工一账号一档案、员工属于部门）、production_task（一订单一任务 uk_production_task_order、PT 发号器、price_visible 单价开关、状态 CHECK）、production_feedback（正量、操作者留痕），演示种子：DEPT-A/DEPT-B + 生产账号 prod_a/prod_b + 员工档案（口令与种子管理员一致，仅限本地演示）。
+- 后端生产（R07 M）：POST /production-tasks（ADM；守卫：采购全部到货否则 400 ORDER_NOT_ARRIVED、一订单一任务 409 PRODUCTION_TASK_EXISTS、部门/员工存在且启用、员工不属于目标部门 400 EMPLOYEE_DEPARTMENT_MISMATCH；成功订单 ARRIVED→IN_PRODUCTION）；POST /{id}/feedback（仅 PRODUCTION 本人部门；行级悲观锁累计 ≤ 任务量 409 QUANTITY_EXCEEDS_TASK；累计满推进 FEEDBACK_DONE）；POST /{id}/price-visibility（仅 ADM，R08）。
+- R08 单价开关：ProductionService.priceFor 服务端字段裁剪——ADM 恒可见；PRODUCTION 仅当任务开关开启；LOG/QC/PACK 恒为 null（A02：不靠隐藏按钮授权）。
+- 基础数据补齐：POST/GET /departments、/employees（写仅 ADMIN）。
+- 前端 ProductionPage：ADM 下发表单（部门→员工级联、单价开关默认关）+ 单价开关切换；PRODUCTION 反馈表单（剩余可反馈提示）；unitPrice 为 null 显示"—"（裁剪在服务端）。
+- 测试：ProductionIntegrationTest 10 项（A10 + A02 复刻），全量 43/43 通过（H2）；tests/verify-r07.sh 真实环境验证脚本。
+
+### 实测（真实 PG，2026-11-29，A10 + A02 全流程）
+
+- 下发：未到货 400 ORDER_NOT_ARRIVED；到货后下发 200（订单 IN_PRODUCTION）；同订单再下发 409；员工部门不匹配 400 EMPLOYEE_DEPARTMENT_MISMATCH；PT-20261129-000x 发号正常。
+- 反馈：PRO-B 反馈 DEPT-A 任务 403、列表为空、详情 403；PRO-A 反馈 60 → 再 50 → 409 QUANTITY_EXCEEDS_TASK → 再 40 → 累计 100/100 FEEDBACK_DONE；0 量 400；完成后再反馈 409；库中 feedback rows=2（不重复计数）。
+- 单价开关：开关关 PRO-A unitPrice=null、LOG 恒 null；ADM 开启后 PRO-A 见 12.5、LOG 仍 null；非 ADM 切换 403。
+
+### 决策
+
+- "采购全部到货"判定口径：订单在下发前状态仍为 PURCHASING，以 purchase_order.status=ARRIVED 为准（state-and-quantity：PURCHASING→IN_PRODUCTION 的必要条件）；订单状态推进 IN_PRODUCTION 由下发动作完成。
+
 ## [0.5.0] - 2026-11-29（R05 到货 + R25 幂等入口）
 
 ### 新增

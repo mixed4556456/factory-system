@@ -5,8 +5,8 @@ R03 业务订单,M,orders(POST/GET/GET:id),orders(V5)+sequence_counter,A04/A05,O
 R04 采购,M,已实现:purchase-orders(V6)+supplier+前端PurchasePage,purchase_order/supplier,A06,待执行,已实现待验收
 R05 到货,M,已实现:arrivals(idempotency_request+arrival_record,V7),arrival_record/idempotency_request,A07,待执行,已实现待验收
 R06 电镀,M,不适用(页面标明未启用),无,A09(F),不适用,不适用(M)
-R07 生产,M,待实现:production-orders/feedbacks,规划中,A10,待执行,未实现
-R08 单价开关,M,字段权限:production-orders,规划中,A02,待执行,未实现
+R07 生产,M,已实现:production-tasks(POST/GET/GET:id/feedback/price-visibility)+departments/employees(V8),department/employee/production_task/production_feedback,A10,ProductionIntegrationTest 10项+真实PG 2026-11-29 A10实测,已实现待验收
+R08 单价开关,M,已实现:price_visible字段+服务端裁剪(priceFor)+price-visibility端点,production_task.price_visible,A02,真实PG 2026-11-29 A02实测(PRO-A null→开启12.5/LOG恒null),已实现待验收
 R09 质检,M,待实现:qc-records/decision,规划中,A12,待执行,未实现
 R10 包装,M,待实现:packing-records,规划中,A14,待执行,未实现
 R11 发货,M,待实现:shipments,规划中,A15,待执行,未实现

@@ -318,3 +318,107 @@ export function newIdempotencyKey(): string {
     ? crypto.randomUUID()
     : `k-${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
+
+// ---- 部门 / 员工（R07 前置基础数据；R08 部门资源范围依据）----
+
+export interface Department {
+  id: string
+  code: string
+  name: string
+  active: boolean
+}
+
+export interface Employee {
+  id: string
+  adminUserId: string
+  username: string
+  name: string
+  departmentId: string
+  departmentName: string
+  active: boolean
+}
+
+export function listDepartments(): Promise<{ departments: Department[] }> {
+  return apiRequest('/departments', { credentials: 'include' })
+}
+
+export function listEmployees(): Promise<{ employees: Employee[] }> {
+  return apiRequest('/employees', { credentials: 'include' })
+}
+
+// ---- 生产（R07/R08：单价开关字段裁剪在服务端，前端仅展示后端下发的字段）----
+
+export interface ProductionTask {
+  id: string
+  taskNo: string
+  orderId: string
+  orderNo: string
+  partId: string
+  partNo: string
+  partName: string
+  process: string
+  departmentId: string
+  departmentName: string
+  employeeId: string
+  employeeName: string
+  quantity: number
+  /** R08：无权角色该字段为 null（服务端裁剪），不靠前端隐藏 */
+  unitPrice: string | null
+  priceVisible: boolean
+  dueDate: string
+  status: string
+  feedbackAccumulated: number
+  createdAt: string
+}
+
+export interface ProductionFeedback {
+  id: string
+  taskId: string
+  quantity: number
+  producedBy: string
+  producedAt: string
+  note: string | null
+  feedbackAccumulated: number
+  taskQuantity: number
+  taskStatus: string
+}
+
+export function listProductionTasks(): Promise<{ tasks: ProductionTask[] }> {
+  return apiRequest('/production-tasks', { credentials: 'include' })
+}
+
+export function createProductionTask(body: {
+  orderId: string
+  process: string
+  departmentId: string
+  employeeId: string
+  quantity: number
+  unitPrice: string
+  dueDate: string
+  priceVisible: boolean
+}): Promise<{ task: ProductionTask }> {
+  return apiRequest('/production-tasks', {
+    method: 'POST',
+    credentials: 'include',
+    body: JSON.stringify(body)
+  })
+}
+
+export function submitProductionFeedback(taskId: string, body: {
+  quantity: number
+  note?: string
+}): Promise<{ feedback: ProductionFeedback }> {
+  return apiRequest(`/production-tasks/${taskId}/feedback`, {
+    method: 'POST',
+    credentials: 'include',
+    body: JSON.stringify(body)
+  })
+}
+
+export function setPriceVisibility(taskId: string, visible: boolean): Promise<{ task: ProductionTask }> {
+  return apiRequest(`/production-tasks/${taskId}/price-visibility`, {
+    method: 'POST',
+    credentials: 'include',
+    body: JSON.stringify({ visible })
+  })
+}

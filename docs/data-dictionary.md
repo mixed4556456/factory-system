@@ -42,6 +42,25 @@
 | idempotency_request | request_hash | VARCHAR(64) | 规范化输入摘要（SHA-256） | 同键异体 → 409 IDEMPOTENCY_CONFLICT |
 | idempotency_request | result_id / status | UUID / CHECK('COMPLETED') | 与业务同事务保存的结果 | 同键同体重放原结果（replayed） |
 
+### V8 登记表（R07/R08，2026-11-29）
+
+| 表 | 字段 | 类型/约束 | 业务含义 | 备注 |
+| --- | --- | --- | --- | --- |
+| department | id / code / name | UUID PK / VARCHAR(32) UNIQUE / VARCHAR(128) NOT NULL | 部门（R07 前置） | 停用不删行；种子 DEPT-A/DEPT-B |
+| department | active / created_at | BOOLEAN DEFAULT TRUE / TIMESTAMPTZ | 软删除 | |
+| employee | id / admin_user_id | UUID PK / UUID NOT NULL UNIQUE | 员工档案，一账号一档案 | R08 部门资源范围依据 |
+| employee | name / department_id | VARCHAR(128) / UUID FK→department | 姓名/归属部门 | R07：员工属于目标部门且有效 |
+| employee | active / created_at | BOOLEAN / TIMESTAMPTZ | 软删除 | |
+| production_task | id / task_no | UUID PK / VARCHAR(32) UNIQUE | 任务号 PT-yyyymmdd-xxxx | sequence_counter('production_no') 行锁 |
+| production_task | order_id | UUID FK→orders UNIQUE | **一订单一任务（M）** | uk_production_task_order |
+| production_task | part_id / process | UUID FK→part / VARCHAR(128) NOT NULL | 产品（取订单配件）/工艺 | 同订单约束由服务端保证 |
+| production_task | department_id / employee_id | UUID FK / UUID FK | 部门/负责人 | 员工须属于部门（服务端 400 守卫） |
+| production_task | quantity / unit_price | INTEGER CHECK>0 / NUMERIC(12,2) NOT NULL | 任务量/工艺单价 | 生产成本口径（R15 用） |
+| production_task | price_visible | BOOLEAN NOT NULL DEFAULT FALSE | **R08 单价开关** | 服务端字段裁剪依据 |
+| production_task | due_date / status | DATE / CHECK IN ('PENDING_FEEDBACK','FEEDBACK_DONE') | 交期/任务状态 | 累计满即 FEEDBACK_DONE |
+| production_feedback | id / task_id | UUID PK / FK→production_task | 反馈记录 | quantity CHECK>0；SUM ≤ 任务量（行锁守卫） |
+| production_feedback | quantity / produced_by / produced_at / note | INTEGER / UUID / TIMESTAMPTZ / VARCHAR(255) | 本次工艺完成量/操作者 | 一次反馈=本次完成量（A10） |
+
 ## 规划实体（随迁移逐个登记；对照 03 号规范第 3 节）
 
 Supplier/Department/Employee（R02 剩余，软删除+引用保护）、PurchaseOrder/PurchaseItem/ArrivalRecord（R04/R05，累计受控+幂等）、ProductionOrder/Feedback（R07）、QCRecord（R09）、PackingRecord/ShipmentRecord（R10/R11）、PartInventory/ProductInventory/InventoryLog（R13/R14，identityKey 唯一、quantity≥0、before+delta=after）、IdempotencyRequest（actor+operation+key 联合唯一+输入摘要）、Attachment（R17）、Notification（R20）、AuditLog/TabletException（R22/R23）。已实现：Customer/Part（V3）、Order+SequenceCounter（V5，M 单产品直接挂行，多明细属 F 届时加 order_item）。电镀/撤销/导入类 F 表不建（未选做，不留空壳）。

@@ -1,6 +1,6 @@
 # 功能状态表
 
-更新时间：2026-11-05 ｜ 版本：0.2.0（T1.1 认证）  
+更新时间：2026-11-29 ｜ 版本：0.6.0（T2.3 生产下发与反馈）  
 状态取值：已验收 / 已实现待验收 / 部分实现 / 未实现 / 不适用（须有依据）。M 逐项必填；F 先写是否选做。**未执行验收不写通过。**
 
 ## M 必做（R01–R27）
@@ -8,13 +8,13 @@
 | 需求         | 状态            | 实现位置                                                                                              | 验收与版本                                                                              | 限制                                  |
 | ---------- | ------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------- |
 | R01 身份     | 已验收<br />     | backend auth 模块（AuthService/SessionAuthFilter/AuthController）+ V2 迁移种子；frontend LoginPage/App 会话头 | 集成测试 7/7（H2）；真实 PG 全流程 7 步实测通过（登录/错误凭证/未登录 401/me/HttpOnly Cookie/登出撤销），2026-11-05 | 角色共 5 类；会话为内存 Session（重启即失效，见已知问题）  |
-| R02 基础数据   | 部分实现（最小集） | customers/parts（MasterController，V3/V4 迁移）                                                    | H2 集成测试通过；真实 PG 2026-11-06 实测                                             | supplier/employee/department 随采购/生产模块加入 |
+| R02 基础数据   | 部分实现（四类齐，部门/员工随 T2.3 落地） | customers/parts/suppliers/departments/employees（MasterController，V3/V4/V6/V8 迁移）+ 种子部门与生产账号 | H2 集成测试通过；真实 PG 2026-11-06 / 2026-11-29 实测                                             | 停用入口待 F/R02 精化                       |
 | R03 业务订单   | **已验收**（用户 2026-11-06 浏览器确认） | orders（V5 迁移+OrderService，唯一展示号悲观锁发号）；前端 OrdersPage                               | H2 集成 10 项通过；真实 PG 建单/检索/守卫 2026-11-06 实测                            | M 单产品；多明细属 F |
-| R04 采购     | **已验收**（用户 2026-11-29 浏览器确认） || purchase_order（V6 迁移+PurchaseOrderService，一单一采购单 uk 约束+PO 发号器）；supplier 基础数据；前端 PurchasePage | H2 集成 6 项通过；真实 PG 2026-11-29 实测（建单 200/重复 409/守卫 400/成本快照 79222.50 正确） | M 无电镀、单配件；多配件属 F |
-| R05 到货     | 已实现待验收     | arrivals（V7 迁移：arrival_record + idempotency_request actor+operation+key 联合唯一）；前端采购页内登记到货（幂等键重试复用） | H2 集成 7 项通过；真实 PG 2026-11-29 A07 全流程实测（同键重试原记录 ID 不变/异体 409/PRO 403/0 与 -1 400/库中仅 1 条） | M 一次有效到货；部分到货多批次属 F（接口已兼容累计） |
+| R04 采购     | **已验收**（用户 2026-11-29 浏览器确认） | purchase_order（V6 迁移+PurchaseOrderService，一单一采购单 uk 约束+PO 发号器）；supplier 基础数据；前端 PurchasePage | H2 集成 6 项通过；真实 PG 2026-11-29 实测（建单 200/重复 409/守卫 400/成本快照 79222.50 正确） | M 无电镀、单配件；多配件属 F |
+| R05 到货     | **已验收**（用户 2026-11-29 浏览器确认） | arrivals（V7 迁移：arrival_record + idempotency_request actor+operation+key 联合唯一）；前端采购页内登记到货（幂等键重试复用） | H2 集成 7 项通过；真实 PG 2026-11-29 A07 全流程实测（同键重试原记录 ID 不变/异体 409/PRO 403/0 与 -1 400/库中仅 1 条） | M 一次有效到货；部分到货多批次属 F（接口已兼容累计） |
 | R06 电镀     | 不适用（M 明确不启用）  | 前端规划页面需标明"未启用"                                                                                    | —                                                                                  | F 未选做                               |
-| R07 生产     | 未实现           | —                                                                                                 | —                                                                                  | —                                   |
-| R08 单价开关   | 未实现           | —                                                                                                 | —                                                                                  | —                                   |
+| R07 生产     | 已实现待验收     | production（V8 迁移：department/employee/production_task/production_feedback；ProductionService 下发守卫=采购全部到货、员工属于目标部门、一订单一任务 uk；反馈行锁累计 ≤ 任务量）；前端 ProductionPage | H2 集成 10 项通过；真实 PG 2026-11-29 A10+A02 实测（下发 200 订单推进 IN_PRODUCTION/重复 409/未到货 400/部门不匹配 400/跨部门反馈 403/累计 60+50→409→40 满推进 FEEDBACK_DONE/0 量 400） | M 单部门任务、一订单一任务；多部门流转/分批反馈属 F |
+| R08 单价开关   | 已实现待验收     | production_task.price_visible 字段 + POST /production-tasks/{id}/price-visibility（仅 ADM）；ProductionService.priceFor 服务端字段裁剪 | 真实 PG 2026-11-29 实测：开关关 PRO-A unitPrice=null、LOG 恒 null；ADM 开启后 PRO-A 见 12.5、LOG 仍 null；非 ADM 切换 403 | 裁剪在服务端响应层，前端仅展示 null |
 | R09 质检     | 未实现           | —                                                                                                 | —                                                                                  | M 仅全合格 PASS                         |
 | R10 包装     | 未实现           | —                                                                                                 | —                                                                                  | —                                   |
 | R11 发货     | 未实现           | —                                                                                                 | —                                                                                  | —                                   |
