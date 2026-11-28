@@ -422,3 +422,62 @@ export function setPriceVisibility(taskId: string, visible: boolean): Promise<{ 
     body: JSON.stringify({ visible })
   })
 }
+
+// ---- 质检（R09 M：录入与 PASS 决策分离；保存 ≠ 放行）----
+
+export interface QcRecord {
+  id: string
+  taskId: string
+  taskNo: string
+  orderId: string
+  orderNo: string
+  taskQuantity: number | null
+  producedQuantity: number | null
+  inspectedQuantity: number | null
+  qualifiedQuantity: number | null
+  unqualifiedQuantity: number | null
+  decision: string
+  releasedQuantity: number
+  /** PENDING_RECORD / RECORDED / PASSED */
+  status: string
+  dispatchedBy: string
+  dispatchedAt: string
+  inspectedBy: string | null
+  inspectedAt: string | null
+  decidedBy: string | null
+  decidedAt: string | null
+  note: string | null
+}
+
+export function listQcRecords(): Promise<{ qcRecords: QcRecord[] }> {
+  return apiRequest('/qc-records', { credentials: 'include' })
+}
+
+export function dispatchQc(taskId: string, note?: string): Promise<{ qcRecord: QcRecord }> {
+  return apiRequest('/qc-records', {
+    method: 'POST',
+    credentials: 'include',
+    body: JSON.stringify({ taskId, note })
+  })
+}
+
+export function recordQcInspection(qcId: string, body: {
+  inspectedQuantity: number
+  qualifiedQuantity: number
+  unqualifiedQuantity: number
+  note?: string
+}): Promise<{ qcRecord: QcRecord }> {
+  return apiRequest(`/qc-records/${qcId}/inspection`, {
+    method: 'POST',
+    credentials: 'include',
+    body: JSON.stringify(body)
+  })
+}
+
+export function decideQc(qcId: string, decision: 'PASS'): Promise<{ qcRecord: QcRecord }> {
+  return apiRequest(`/qc-records/${qcId}/decision`, {
+    method: 'POST',
+    credentials: 'include',
+    body: JSON.stringify({ decision })
+  })
+}

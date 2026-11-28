@@ -2,6 +2,22 @@
 
 格式参考 Keep a Changelog；每个交付版本一节，含迁移提示。
 
+## [0.7.0] - 2026-11-29（R09 质检录入与 PASS 决策）
+
+### 新增
+
+- 迁移 V9__r09_qc：qc_record（一任务一次 uk_qc_record_task；检验/合格/不合格量；decision 仅 PENDING/PASS；released_quantity 放行量；下发/录入/决策三段留痕）。
+- 后端质检（R09 M，职责分离）：POST /qc-records（ADM 下发，前提任务 FEEDBACK_DONE，409 重复下发；订单 IN_PRODUCTION→PENDING_QC）；POST /{id}/inspection（仅 QC；恒等式/全合格/超可检量/重复录入守卫；保存 ≠ 放行）；POST /{id}/decision（仅 ADM PASS；未录入 400；重复 PASS 409 不累加；放行量=合格量；订单 PENDING_QC→QC_DONE）。
+- 前端 QcPage（导航"质检"）：ADM 下发表单（可选任务=完成反馈且未下发）+ PASS 按钮；QC 录入表单（默认全合格，恒等式前端预校验）。
+- 测试：QcIntegrationTest 7 项（A12 复刻），全量 50/50 通过（H2）；tests/verify-r09.sh 真实环境验证脚本。
+
+### 实测（真实 PG，2026-11-29，A12 全流程）
+
+- 下发：未完成反馈 400 TASK_NOT_COMPLETED；下发 200 订单 PENDING_QC；重复下发 409。
+- 录入：未录入前决策 400 QC_NOT_RECORDED；恒等式 400；M 部分合格 400 QC_PARTIAL_NOT_SUPPORTED；超可检量 400 QUANTITY_EXCEEDS_TASK；非 QC 403；未下发 409 QC_NOT_DISPATCHED；正常录入后放行量仍 0（保存≠放行）。
+- 决策：PASS 200 放行量 100、订单 QC_DONE；重复 PASS 409 QC_ALREADY_DECIDED 且放行量不变；QC 无权决策 403。
+- 数据库：qc=1、decision=PASS、released=100、inspected=100。
+
 ## [0.6.1] - 2026-11-29（启动脚本整改）
 
 ### 变更

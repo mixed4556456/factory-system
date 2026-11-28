@@ -61,6 +61,17 @@
 | production_feedback | id / task_id | UUID PK / FK→production_task | 反馈记录 | quantity CHECK>0；SUM ≤ 任务量（行锁守卫） |
 | production_feedback | quantity / produced_by / produced_at / note | INTEGER / UUID / TIMESTAMPTZ / VARCHAR(255) | 本次工艺完成量/操作者 | 一次反馈=本次完成量（A10） |
 
+### V9 登记表（R09，2026-11-29）
+
+| 表 | 字段 | 类型/约束 | 业务含义 | 备注 |
+| --- | --- | --- | --- | --- |
+| qc_record | id / task_id | UUID PK / FK→production_task UNIQUE | 质检单，一任务一次（M） | uk_qc_record_task |
+| qc_record | inspected_quantity | INTEGER CHECK NULL或>0 | 检验量 | 下发时为 NULL，录入后写入 |
+| qc_record | qualified_quantity / unqualified_quantity | INTEGER CHECK ≥0 | 合格/不合格量 | 合格+不合格=检验量（服务端 400 守卫） |
+| qc_record | decision | VARCHAR(16) CHECK IN ('PENDING','PASS') | ADM 决策 | M 仅 PASS；REWORK/SCRAP 属 F |
+| qc_record | released_quantity | INTEGER NOT NULL DEFAULT 0 CHECK ≥0 | **放行量（供给包装）** | PASS 时 = 合格量；重复 PASS 不累加 |
+| qc_record | dispatched_by/at / inspected_by/at / decided_by/at | UUID+TIMESTAMPTZ | 三段动作留痕 | 下发/录入/决策分离（A12） |
+
 ## 规划实体（随迁移逐个登记；对照 03 号规范第 3 节）
 
 Supplier/Department/Employee（R02 剩余，软删除+引用保护）、PurchaseOrder/PurchaseItem/ArrivalRecord（R04/R05，累计受控+幂等）、ProductionOrder/Feedback（R07）、QCRecord（R09）、PackingRecord/ShipmentRecord（R10/R11）、PartInventory/ProductInventory/InventoryLog（R13/R14，identityKey 唯一、quantity≥0、before+delta=after）、IdempotencyRequest（actor+operation+key 联合唯一+输入摘要）、Attachment（R17）、Notification（R20）、AuditLog/TabletException（R22/R23）。已实现：Customer/Part（V3）、Order+SequenceCounter（V5，M 单产品直接挂行，多明细属 F 届时加 order_item）。电镀/撤销/导入类 F 表不建（未选做，不留空壳）。

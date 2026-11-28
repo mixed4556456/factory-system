@@ -7,7 +7,7 @@ R05 到货,M,已实现:arrivals(idempotency_request+arrival_record,V7),arrival_r
 R06 电镀,M,不适用(页面标明未启用),无,A09(F),不适用,不适用(M)
 R07 生产,M,已实现:production-tasks(POST/GET/GET:id/feedback/price-visibility)+departments/employees(V8),department/employee/production_task/production_feedback,A10,ProductionIntegrationTest 10项+真实PG 2026-11-29 A10实测,已实现待验收
 R08 单价开关,M,已实现:price_visible字段+服务端裁剪(priceFor)+price-visibility端点,production_task.price_visible,A02,真实PG 2026-11-29 A02实测(PRO-A null→开启12.5/LOG恒null),已实现待验收
-R09 质检,M,待实现:qc-records/decision,规划中,A12,待执行,未实现
+R09 质检,M,已实现:qc-records(POST/GET/GET:id/inspection/decision),qc_record(V9),A12,QcIntegrationTest 7项+真实PG 2026-11-29 A12实测,已实现待验收
 R10 包装,M,待实现:packing-records,规划中,A14,待执行,未实现
 R11 发货,M,待实现:shipments,规划中,A15,待执行,未实现
 R12 撤销修正,M,撤销类请求明确拒绝,无,A17(F),待执行,部分实现(拒绝路径)

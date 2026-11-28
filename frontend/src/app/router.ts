@@ -8,6 +8,7 @@ export const router = createRouter({
     { path: '/login', name: 'login', component: () => import('../pages/LoginPage.vue') },
     { path: '/orders', name: 'orders', component: () => import('../pages/OrdersPage.vue') },
     { path: '/purchases', name: 'purchases', component: () => import('../pages/PurchasePage.vue') },
-    { path: '/production', name: 'production', component: () => import('../pages/ProductionPage.vue') }
+    { path: '/production', name: 'production', component: () => import('../pages/ProductionPage.vue') },
+    { path: '/qc', name: 'qc', component: () => import('../pages/QcPage.vue') }
   ]
 })

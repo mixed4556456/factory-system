@@ -41,6 +41,16 @@
 - 表：arrival_record + idempotency_request；采购单行级悲观锁（SELECT FOR UPDATE）防并发超量。
 - 关联验收：A07（A08 部分到货属 F，累计接口已兼容）。
 
+## 接口卡：质检（R09 M，已实现 0.7.0）
+
+- 需求/场景：R09；A12。职责分离：「记录检查结果」（QC）≠「决定后续处理」（ADM）。
+- 方法与路径：`POST /api/v1/qc-records`（ADM 下发）、`POST /api/v1/qc-records/{id}/inspection`（QC 录入）、`POST /api/v1/qc-records/{id}/decision`（ADM PASS）、`GET /api/v1/qc-records`、`GET /api/v1/qc-records/{id}`、`GET /api/v1/qc-records?taskId=`。
+- 下发守卫：任务存在（404）且已完成反馈（否则 `400 TASK_NOT_COMPLETED`）；一任务一次质检 `409 QC_ALREADY_DISPATCHED`（uk_qc_record_task）。成功订单 IN_PRODUCTION → PENDING_QC。
+- 录入请求：`{inspectedQuantity*(正整数), qualifiedQuantity*(≥0), unqualifiedQuantity*(≥0), note?}`。守卫：未下发 `409 QC_NOT_DISPATCHED`；重复录入 `409 QC_ALREADY_RECORDED`（不重复覆盖）；合格+不合格≠检验量 `400`；M 不合格>0 `400 QC_PARTIAL_NOT_SUPPORTED`；检验量>可检量（有效产量）`400 QUANTITY_EXCEEDS_TASK`。保存后放行量仍 0（保存 ≠ 放行）。
+- 决策请求：`{"decision":"PASS"}`。守卫：未录入 `400 QC_NOT_RECORDED`；重复决策 `409 QC_ALREADY_DECIDED`（放行量不累加）；非 ADM 403。成功：放行量=合格量，订单 PENDING_QC → QC_DONE。
+- 视图不含任何价格字段（R08 成本不泄露）；状态投影 PENDING_RECORD/RECORDED/PASSED。
+- 表：qc_record（V9），行级悲观锁防并发录入/决策。空状态：`qcRecords:[]`。关联验收：A12。
+
 ## 接口卡：生产（R07 下发与反馈 + R08 单价开关，已实现 0.6.0）
 
 - 需求/场景：R07/R08；A10、A02。
