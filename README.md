@@ -46,13 +46,13 @@
 
 1. 确认环境版本（见上表；`java`、`node` 必须可用）。
 2. 数据库：安装 PostgreSQL 并建库建用户（步骤与命令：[docs/operations.md](docs/operations.md) 第 2 节）。**实测**：PostgreSQL 18.6 于 2026-11-05 安装建库，Flyway V1–V6 迁移真实生效。
-3. 后端：`cd backend && ./mvnw spring-boot:run`——**必须先设置数据库环境变量**（`DB_USERNAME=factory`、`DB_PASSWORD=<本地口令>`，见 `.env`），否则报 "no password was provided" 退出；PowerShell 一键脚本：`.\start-dev.ps1`。
+3. 后端：一键脚本 `cd backend && ./start-dev.sh`（自动从仓库根 `.env` 读取 `DB_URL/DB_USERNAME/DB_PASSWORD`）；或手动 `cd backend && ./mvnw spring-boot:run`——**必须先设置数据库环境变量**，否则报 "no password was provided" 退出。
 4. 前端：`cd frontend && npm install && npm run dev`。**实测**：`npm run build` 于 2026-11-05 通过。
 5. 访问 `http://localhost:5173`，首页应显示"后端就绪（READY，数据库 UP）"——此检查要求第 2 步已完成。
 
 ## 启动、访问与停止
 
-- 后端：`cd backend` 后设置 `DB_USERNAME`/`DB_PASSWORD`（PowerShell 可直接 `.\start-dev.ps1`），`./mvnw spring-boot:run`（Git Bash）或 `.\mvnw.cmd spring-boot:run`（PowerShell），监听 `http://localhost:8080`。
+- 后端：`cd backend && ./start-dev.sh`（bash，从 `.env` 注入数据库配置），监听 `http://localhost:8080`。
 - 前端：`cd frontend && npm run dev`，监听 `http://localhost:5173`，`/api` 代理到 8080。
 - 停止：终端 Ctrl+C；端口占用先 `netstat -ano | findstr :8080` 确认进程归属再处理，不盲杀 PID。
 - 健康检查：`GET /api/v1/health`（进程存活）；`GET /api/v1/ready`（探测数据库，依赖不可用返回 503）。
