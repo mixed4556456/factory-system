@@ -51,6 +51,14 @@ public class OrderEntity {
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
+    /** R10：管理员是否已下发包装。 */
+    @Column(name = "packaging_dispatched", nullable = false)
+    private boolean packagingDispatched;
+
+    /** R11：管理员是否已触发发货。 */
+    @Column(name = "shipping_triggered", nullable = false)
+    private boolean shippingTriggered;
+
     public UUID getId() {
         return id;
     }
@@ -145,5 +153,21 @@ public class OrderEntity {
 
     public void setCreatedAt(OffsetDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public boolean isPackagingDispatched() {
+        return packagingDispatched;
+    }
+
+    public void setPackagingDispatched(boolean packagingDispatched) {
+        this.packagingDispatched = packagingDispatched;
+    }
+
+    public boolean isShippingTriggered() {
+        return shippingTriggered;
+    }
+
+    public void setShippingTriggered(boolean shippingTriggered) {
+        this.shippingTriggered = shippingTriggered;
     }
 }

@@ -1,6 +1,6 @@
 # 功能状态表
 
-更新时间：2026-11-29 ｜ 版本：0.7.0（T2.4 质检录入与 PASS 决策）  
+更新时间：2026-12-02 ｜ 版本：0.8.0（T2.5 包装与发货）  
 状态取值：已验收 / 已实现待验收 / 部分实现 / 未实现 / 不适用（须有依据）。M 逐项必填；F 先写是否选做。**未执行验收不写通过。**
 
 ## M 必做（R01–R27）
@@ -16,8 +16,8 @@
 | R07 生产     | 已实现待验收     | production（V8 迁移：department/employee/production_task/production_feedback；ProductionService 下发守卫=采购全部到货、员工属于目标部门、一订单一任务 uk；反馈行锁累计 ≤ 任务量）；前端 ProductionPage | H2 集成 10 项通过；真实 PG 2026-11-29 A10+A02 实测（下发 200 订单推进 IN_PRODUCTION/重复 409/未到货 400/部门不匹配 400/跨部门反馈 403/累计 60+50→409→40 满推进 FEEDBACK_DONE/0 量 400） | M 单部门任务、一订单一任务；多部门流转/分批反馈属 F |
 | R08 单价开关   | 已实现待验收     | production_task.price_visible 字段 + POST /production-tasks/{id}/price-visibility（仅 ADM）；ProductionService.priceFor 服务端字段裁剪 | 真实 PG 2026-11-29 实测：开关关 PRO-A unitPrice=null、LOG 恒 null；ADM 开启后 PRO-A 见 12.5、LOG 仍 null；非 ADM 切换 403 | 裁剪在服务端响应层，前端仅展示 null |
 | R09 质检     | 已实现待验收     | qc（V9 迁移：qc_record 一任务一次 uk；QcService 三段动作：ADM 下发 → QC 录入 → ADM PASS，行锁守卫）；前端 QcPage（下发表单/录入表单/PASS 按钮） | H2 集成 7 项通过；真实 PG 2026-11-29 A12 实测（下发 200 订单 PENDING_QC/重复 409/未完成反馈 400/恒等式 400/M 部分合格 400/超可检量 400/未录入先决策 400/未下发录入 409/录入后放行量仍 0/PASS 放行 100 订单 QC_DONE/重复 PASS 409 不累加/QC 无权决策 403） | M 仅全合格 PASS；部分合格/返工/报废/阈值属 F |
-| R10 包装     | 未实现           | —                                                                                                 | —                                                                                  | —                                   |
-| R11 发货     | 未实现           | —                                                                                                 | —                                                                                  | —                                   |
+| R10 包装     | 已实现待验收     | orders 增 packaging_dispatched 标记（V10）+ package_record 累计式；POST /orders/{id}/packaging-dispatch（ADM）与 /packaging（PACKING）；前端物流页 | H2 集成 5 项通过；真实 PG 2026-12-02 A14 实测（未下发 403/重复下发 409/超放行 409 累计不变/未放行量不增加可包装量） | M 一次包装；分批属 F（接口已兼容累计） |
+| R11 发货     | 已实现待验收     | orders 增 shipping_triggered 标记（V10）+ shipment_record；POST /orders/{id}/shipping-trigger（ADM）与 /shipments（LOGISTICS，幂等键必填）；前端物流页 | H2 集成 5 项通过；真实 PG 2026-12-02 A15 实测（未触发 403/发 101 拒 409/发 100 完成/同键重试同 ID 累计不变/已完成新键 409） | M 一次发货足量完成；分批/多产品属 F |
 | R12 撤销修正   | 部分实现（拒绝路径属 M） | 规划：撤销类请求明确拒绝                                                                                      | —                                                                                  | F 撤销未选做                             |
 | R13 配件库存   | 未实现           | —                                                                                                 | —                                                                                  | —                                   |
 | R14 成品库存   | 未实现           | —                                                                                                 | —                                                                                  | —                                   |

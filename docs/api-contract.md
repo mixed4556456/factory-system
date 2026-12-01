@@ -41,6 +41,14 @@
 - 表：arrival_record + idempotency_request；采购单行级悲观锁（SELECT FOR UPDATE）防并发超量。
 - 关联验收：A07（A08 部分到货属 F，累计接口已兼容）。
 
+## 接口卡：包装与发货（R10/R11 M，已实现 0.8.0）
+
+- `POST /orders/{id}/packaging-dispatch`（ADMIN）：订单 QC_DONE 且有效放行量>0；成功订单→PACKING。错误：400 INVALID_ORDER_STATE / 409 NO_RELEASED_QUANTITY、PACKAGING_ALREADY_DISPATCHED。
+- `POST /orders/{id}/packaging`（PACKING）：body `{quantity, note?}`，quantity 正整数且 ≤ 可包装剩余。错误：403 PACKAGING_NOT_DISPATCHED / 409 QUANTITY_EXCEEDS_RELEASE、ORDER_COMPLETED。未放行质检数量不增加可包装量。
+- `POST /orders/{id}/shipping-trigger`（ADMIN）：状态 PACKING 且包装累计>0；订单→SHIPPING。错误：400 INVALID_ORDER_STATE / 409 NOTHING_PACKAGED、SHIPPING_ALREADY_TRIGGERED。
+- `POST /orders/{id}/shipments`（LOGISTICS）：请求头 `Idempotency-Key` 必填（R25 约定，op=shipment.register）；body `{quantity, note?}`；quantity ≤ min(可发货剩余, 应交剩余)；发货累计=应交量 → 订单 COMPLETED。错误：403 SHIPPING_NOT_TRIGGERED / 409 QUANTITY_EXCEEDS_GATE、ORDER_COMPLETED、IDEMPOTENCY_CONFLICT。同键同体重放原结果（replayed=true，累计不变）。
+- `GET /orders/{id}/logistics`（登录即可读）：`{releasedQuantity, packagedAccumulated, shippedAccumulated, packageRemaining, shipRemaining, owedRemaining, packagingDispatched, shippingTriggered}`——后台与现场同一汇总口径（A14）。
+
 ## 接口卡：质检（R09 M，已实现 0.7.0）
 
 - 需求/场景：R09；A12。职责分离：「记录检查结果」（QC）≠「决定后续处理」（ADM）。

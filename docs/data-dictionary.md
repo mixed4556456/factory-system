@@ -60,6 +60,8 @@
 | production_task | due_date / status | DATE / CHECK IN ('PENDING_FEEDBACK','FEEDBACK_DONE') | 交期/任务状态 | 累计满即 FEEDBACK_DONE |
 | production_feedback | id / task_id | UUID PK / FK→production_task | 反馈记录 | quantity CHECK>0；SUM ≤ 任务量（行锁守卫） |
 | production_feedback | quantity / produced_by / produced_at / note | INTEGER / UUID / TIMESTAMPTZ / VARCHAR(255) | 本次工艺完成量/操作者 | 一次反馈=本次完成量（A10） |
+| package_record | id / order_id / quantity / packed_by / packed_at / note | UUID / UUID / INTEGER>0 / UUID / TIMESTAMPTZ / VARCHAR(255) | 包装明细（累计式） | 可包装剩余=放行量−累计（A14） |
+| shipment_record | id / order_id / quantity / shipped_by / shipped_at / note | 同上 | 发货明细（累计式，幂等键在 idempotency_request op=shipment.register） | 可发货剩余=包装累计−发货累计（A15） |
 
 ### V9 登记表（R09，2026-11-29）
 

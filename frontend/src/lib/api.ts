@@ -481,3 +481,76 @@ export function decideQc(qcId: string, decision: 'PASS'): Promise<{ qcRecord: Qc
     body: JSON.stringify({ decision })
   })
 }
+
+// ---- 包装与发货（R10/R11 M；闸门公式在服务端）----
+
+export interface LogisticsView {
+  orderId: string
+  orderNo: string
+  status: string
+  orderQuantity: number
+  releasedQuantity: number
+  packagedAccumulated: number
+  shippedAccumulated: number
+  packageRemaining: number
+  shipRemaining: number
+  owedRemaining: number
+  packagingDispatched: boolean
+  shippingTriggered: boolean
+}
+
+export interface PackageRecord {
+  id: string
+  orderId: string
+  quantity: number
+  packedAt: string
+  note: string | null
+  replayed?: boolean
+}
+
+export interface ShipmentRecord {
+  id: string
+  orderId: string
+  quantity: number
+  shippedAt: string
+  note: string | null
+  shippedAccumulated: number
+  orderQuantity: number | null
+  orderStatus: string | null
+  replayed: boolean
+}
+
+export function getLogistics(orderId: string): Promise<{ logistics: LogisticsView }> {
+  return apiRequest(`/orders/${orderId}/logistics`, { credentials: 'include' })
+}
+
+export function dispatchPackaging(orderId: string): Promise<{ logistics: LogisticsView }> {
+  return apiRequest(`/orders/${orderId}/packaging-dispatch`, {
+    method: 'POST',
+    credentials: 'include'
+  })
+}
+
+export function registerPackaging(orderId: string, quantity: number, note?: string): Promise<{ packageRecord: PackageRecord }> {
+  return apiRequest(`/orders/${orderId}/packaging`, {
+    method: 'POST',
+    credentials: 'include',
+    body: JSON.stringify({ quantity, note })
+  })
+}
+
+export function triggerShipping(orderId: string): Promise<{ logistics: LogisticsView }> {
+  return apiRequest(`/orders/${orderId}/shipping-trigger`, {
+    method: 'POST',
+    credentials: 'include'
+  })
+}
+
+export function registerShipment(orderId: string, idempotencyKey: string, quantity: number, note?: string): Promise<{ shipment: ShipmentRecord }> {
+  return apiRequest(`/orders/${orderId}/shipments`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify({ quantity, note })
+  })
+}

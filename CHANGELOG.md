@@ -2,6 +2,22 @@
 
 格式参考 Keep a Changelog；每个交付版本一节，含迁移提示。
 
+## [0.8.0] - 2026-12-02（R10 包装 / R11 发货）
+
+### 新增
+
+- 迁移 V10__r10_r11_packaging_shipping：orders 增 packaging_dispatched / shipping_triggered 标记；package_record、shipment_record（累计式明细）；演示账号 log_a(LOGISTICS)/pack_a(PACKING)/qc_a(QC)（口令与既有种子一致，仅限本地演示）。
+- 后端 ship 模块（闸门公式全在服务端，行级悲观锁防并发超量）：POST /orders/{id}/packaging-dispatch（ADM，QC_DONE+放行量>0，订单→PACKING）；POST /orders/{id}/packaging（仅 PACKING，≤可包装剩余，未下发 403）；POST /orders/{id}/shipping-trigger（ADM，包装累计>0，订单→SHIPPING）；POST /orders/{id}/shipments（仅 LOGISTICS，Idempotency-Key 必填，≤min(可发货剩余,应交剩余)，足量→COMPLETED）；GET /orders/{id}/logistics（同一口径汇总）。
+- R25 幂等沿用：发货登记 actor+operation+key（shipment.register），同键同体重放原结果（已完成订单最后一笔重试不重复累计）、同键异体 409；幂等命中先于业务守卫。
+- 前端物流页（导航"物流"）：闸门余量表 + 按角色显示 下发包装/包装登记/触发发货/发货登记。
+- 测试：ShipIntegrationTest 5 项（A14/A15 复刻），全量 55/55 通过（H2）；tests/verify-r10.sh 真实环境验证脚本。
+
+### 实测（真实 PG，2026-12-02，A14/A15 全链路）
+
+- 包装：未下发 403 → 下发 200 订单 PACKING → 重复下发 409 → LOG 登记 403 → pack_a 包装 100 → 再包 1 被 409 拒（累计不变）。
+- 发货：未触发 403 → 触发 200 SHIPPING → 发 101 被 409 拒 → 发 100 完成（订单 COMPLETED，放行/包装/发货均 100）→ 同键重试同记录 ID、replayed=true、累计不变 → 完成后新键 1 被 409 拒。
+- 数据库：pkg=1、ship=1、order=COMPLETED。
+
 ## [0.7.0] - 2026-11-29（R09 质检录入与 PASS 决策）
 
 ### 新增
