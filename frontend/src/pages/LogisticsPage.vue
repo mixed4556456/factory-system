@@ -54,7 +54,8 @@ async function refresh() {
   }
 }
 
-async function run(orderId: string, action: () => Promise<string>) {
+async function run(orderId: string, confirmText: string, action: () => Promise<string>) {
+  if (!window.confirm(confirmText)) return
   busy.value = orderId
   errorMsg.value = ''
   resultMsg.value = ''
@@ -72,31 +73,49 @@ async function run(orderId: string, action: () => Promise<string>) {
   }
 }
 
-const dispatchPack = (o: string) => run(o, async () => {
-  await dispatchPackaging(o)
-  return '已下发包装'
-})
+const dispatchPack = (o: string) => {
+  const l = logistics.value[o]
+  return run(o, `确认向订单 ${l?.orderNo ?? ''} 下发包装？下发后订单进入 PACKING 阶段。`, async () => {
+    await dispatchPackaging(o)
+    return '已下发包装'
+  })
+}
 
-const doPack = (o: string) => run(o, async () => {
+const doPack = (o: string) => {
   const qty = Number(packQty.value[o])
-  if (!Number.isInteger(qty) || qty <= 0) throw new Error('包装数量必须为正整数')
-  await registerPackaging(o, qty)
-  packQty.value[o] = ''
-  return `包装 ${qty} 已登记`
-})
+  if (!Number.isInteger(qty) || qty <= 0) {
+    errorMsg.value = '包装数量必须为正整数'
+    return
+  }
+  const l = logistics.value[o]
+  return run(o, `确认对订单 ${l?.orderNo ?? ''} 登记包装 ${qty} 件？（可包装剩余 ${l?.packageRemaining ?? '?'}）`, async () => {
+    await registerPackaging(o, qty)
+    packQty.value[o] = ''
+    return `包装 ${qty} 已登记`
+  })
+}
 
-const doTriggerShip = (o: string) => run(o, async () => {
-  await triggerShipping(o)
-  return '已触发发货'
-})
+const doTriggerShip = (o: string) => {
+  const l = logistics.value[o]
+  return run(o, `确认对订单 ${l?.orderNo ?? ''} 触发发货？触发后订单进入 SHIPPING 阶段。`, async () => {
+    await triggerShipping(o)
+    return '已触发发货'
+  })
+}
 
-const doShip = (o: string) => run(o, async () => {
+const doShip = (o: string) => {
   const qty = Number(shipQty.value[o])
-  if (!Number.isInteger(qty) || qty <= 0) throw new Error('发货数量必须为正整数')
-  const res = await registerShipment(o, newIdempotencyKey(), qty)
-  shipQty.value[o] = ''
-  return res.shipment.replayed ? '重复请求已重放，累计未变' : `发货 ${qty} 已登记`
-})
+  if (!Number.isInteger(qty) || qty <= 0) {
+    errorMsg.value = '发货数量必须为正整数'
+    return
+  }
+  const l = logistics.value[o]
+  return run(o, `确认对订单 ${l?.orderNo ?? ''} 登记发货 ${qty} 件？（可发货剩余 ${l?.shipRemaining ?? '?'}，应交剩余 ${l?.owedRemaining ?? '?'}；同键重试不会重复累计）`, async () => {
+    const res = await registerShipment(o, newIdempotencyKey(), qty)
+    shipQty.value[o] = ''
+    return res.shipment.replayed ? '重复请求已重放，累计未变' : `发货 ${qty} 已登记`
+  })
+}
 
 onMounted(async () => {
   try {
@@ -117,6 +136,7 @@ onMounted(async () => {
     </p>
 
     <p v-if="unknownResult" class="warn">请求结果未知（网络中断），请刷新页面核实后再操作。</p>
+    <p v-if="!user" class="warn">尚未登录：闸门余量与操作按钮需要登录后可见（演示账号见 README）。</p>
     <p v-if="errorMsg" class="error">{{ errorMsg }}</p>
     <p v-if="resultMsg" class="ok">{{ resultMsg }}</p>
 
@@ -131,6 +151,8 @@ onMounted(async () => {
           <th>已发货</th>
           <th>可包装剩余</th>
           <th>可发货剩余</th>
+          <th>包装已下发</th>
+          <th>发货已触发</th>
           <th>操作</th>
         </tr>
       </thead>
@@ -139,11 +161,13 @@ onMounted(async () => {
           <td>{{ o.orderNo }}</td>
           <td>{{ logistics[o.id]?.status ?? o.status }}</td>
           <td>{{ logistics[o.id]?.orderQuantity ?? o.quantity }}</td>
-          <td>{{ logistics[o.id]?.releasedQuantity ?? '—' }}</td>
-          <td>{{ logistics[o.id]?.packagedAccumulated ?? '—' }}</td>
-          <td>{{ logistics[o.id]?.shippedAccumulated ?? '—' }}</td>
-          <td>{{ logistics[o.id]?.packageRemaining ?? '—' }}</td>
-          <td>{{ logistics[o.id]?.shipRemaining ?? '—' }}</td>
+          <td>{{ logistics[o.id] ? logistics[o.id]!.releasedQuantity : '—' }}</td>
+          <td>{{ logistics[o.id] ? logistics[o.id]!.packagedAccumulated : '—' }}</td>
+          <td>{{ logistics[o.id] ? logistics[o.id]!.shippedAccumulated : '—' }}</td>
+          <td>{{ logistics[o.id] ? logistics[o.id]!.packageRemaining : '—' }}</td>
+          <td>{{ logistics[o.id] ? logistics[o.id]!.shipRemaining : '—' }}</td>
+          <td>{{ logistics[o.id] ? (logistics[o.id]!.packagingDispatched ? '✓' : '未下发') : '—' }}</td>
+          <td>{{ logistics[o.id] ? (logistics[o.id]!.shippingTriggered ? '✓' : '未触发') : '—' }}</td>
           <td class="actions">
             <template v-if="logistics[o.id]">
               <button
