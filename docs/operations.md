@@ -61,6 +61,24 @@ CREATE DATABASE factory_test OWNER factory;   -- 隔离测试库，供并发/事
 | ready 503 | 后端日志 + requestId | 数据库连接问题；不泄露细节属预期 |
 | 端口被占 | `netstat -ano` | 确认归属后换端口（同步 CORS/文档） |
 
+## 8. 演示账号（仅限本地开发/演示）
+
+全部由 Flyway 种子自动创建（V2/V8/V10），口令统一为 `Admin@2026!`。**此口令仅限本地演示，严禁用于任何真实环境**；更换方式：更新对应 V*.sql 中的 BCrypt 哈希并重建库。
+
+| 账号 | 角色 | 来源迁移 | 可用页面/能力 |
+| --- | --- | --- | --- |
+| `admin` | ADMIN | V2 | 全部页面：订单/采购（含到货登记）、生产（下发/单价开关/反馈）、质检（下发/PASS）、物流（下发包装/触发发货）、基础数据管理 |
+| `prod_a` | PRODUCTION（生产一部·张三） | V8 | 生产页：本部门任务反馈 |
+| `prod_b` | PRODUCTION（生产二部·李四） | V8 | 生产页：本部门任务反馈（跨部门任务不可见/不可反馈） |
+| `log_a` | LOGISTICS | V10 | 采购页到货登记；物流页发货登记（幂等键自动生成） |
+| `pack_a` | PACKING | V10 | 物流页包装登记 |
+| `qc_a` | QC | V10 | 质检页检验录入（保存 ≠ 放行，PASS 仅 admin） |
+
+演示链路（五角色切换，对应验收场景 A07/A10/A12/A14/A15）：
+建单（admin）→ 采购 + 到货（admin/log_a）→ 下发生产 + 反馈（admin/prod_a）→ 下发质检 + 录入 + PASS（admin/qc_a/admin）→ 下发包装 + 包装（admin/pack_a）→ 触发发货 + 发货至完成（admin/log_a）。
+
+安全说明：会话为内存 Session（后端重启全部失效）；口令哈希 BCrypt；以上账号凭据不进入任何构建产物，仅存于迁移 SQL 与本文档（本地演示用途）。
+
 ## 7. 危险命令边界
 
 任何 reset/drop/migrate/seed/恢复操作：先确认目标库名（factory_dev / factory_test / factory_restore），禁止对运行库执行破坏性命令；seed 只允许显式指定目标库。
