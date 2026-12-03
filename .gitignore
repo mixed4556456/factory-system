@@ -23,3 +23,5 @@ Thumbs.db
 .vite/
 coverage/
 .mvn/wrapper/*.jar.tmp
+
+frontend/tsconfig.tsbuildinfo
