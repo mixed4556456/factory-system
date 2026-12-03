@@ -11,8 +11,8 @@ R09 质检,M,已实现:qc-records(POST/GET/GET:id/inspection/decision),qc_record
 R10 包装,M,orders.packaging_dispatched+package_record+/orders/{id}/packaging-dispatch+/packaging,已实现,A14,已通过(H2+真实PG),0.8.0
 R11 发货,M,orders.shipping_triggered+shipment_record+/orders/{id}/shipping-trigger+/shipments(幂等),已实现,A15,已通过(H2+真实PG),0.8.0
 R12 撤销修正,M,撤销类请求明确拒绝,无,A17(F),待执行,部分实现(拒绝路径)
-R13 配件库存,M,待实现:inventory/parts/*,规划中,A18/A19/A20,待执行,未实现
-R14 成品库存,M,待实现:inventory/products/*,规划中,A18/A19/A20,待执行,未实现
+R13 配件库存,M,part_inventory+inventory_log+/inventory/parts/{id}/adjust+search,已实现,A18/A19/A20,已通过(H2+真实PG并发),0.9.0
+R14 成品库存,M,product_inventory(product_key)+流水+/inventory/products/adjust,已实现,A18/A19/A20,已通过(H2+真实PG并发首建),0.9.0
 R15 利润,M,待实现:orders/:id/profit,规划中,A22,待执行,未实现
 R16 时间线与状态,M,待实现:orders/:id/timeline,规划中,A23,待执行,未实现
 R17 附件,M,待实现:attachments,规划中,A24,待执行,未实现

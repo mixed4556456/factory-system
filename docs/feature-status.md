@@ -1,6 +1,6 @@
 # 功能状态表
 
-更新时间：2026-12-02 ｜ 版本：0.8.0（T2.5 包装与发货）  
+更新时间：2026-12-03 ｜ 版本：0.9.0（T2.6 库存收尾）  
 状态取值：已验收 / 已实现待验收 / 部分实现 / 未实现 / 不适用（须有依据）。M 逐项必填；F 先写是否选做。**未执行验收不写通过。**
 
 ## M 必做（R01–R27）
@@ -19,8 +19,8 @@
 | R10 包装     | 已实现待验收     | orders 增 packaging_dispatched 标记（V10）+ package_record 累计式；POST /orders/{id}/packaging-dispatch（ADM）与 /packaging（PACKING）；前端物流页 | H2 集成 5 项通过；真实 PG 2026-12-02 A14 实测（未下发 403/重复下发 409/超放行 409 累计不变/未放行量不增加可包装量） | M 一次包装；分批属 F（接口已兼容累计） |
 | R11 发货     | 已实现待验收     | orders 增 shipping_triggered 标记（V10）+ shipment_record；POST /orders/{id}/shipping-trigger（ADM）与 /shipments（LOGISTICS，幂等键必填）；前端物流页 | H2 集成 5 项通过；真实 PG 2026-12-02 A15 实测（未触发 403/发 101 拒 409/发 100 完成/同键重试同 ID 累计不变/已完成新键 409） | M 一次发货足量完成；分批/多产品属 F |
 | R12 撤销修正   | 部分实现（拒绝路径属 M） | 规划：撤销类请求明确拒绝                                                                                      | —                                                                                  | F 撤销未选做                             |
-| R13 配件库存   | 未实现           | —                                                                                                 | —                                                                                  | —                                   |
-| R14 成品库存   | 未实现           | —                                                                                                 | —                                                                                  | —                                   |
+| R13 配件库存  | 已实现待验收    | part_inventory（身份=part_id uk，首建并发安全）+ inventory_log 流水；POST /inventory/parts/{partId}/adjust（ADM，幂等键）；GET /inventory/parts?keyword= 搜索；前端库存页 | H2 集成 5 项通过；真实 PG 2026-12-03 A18/A19/A20 实测（+10/-3 守卫/超量 400/delta0 与空原因 400/幂等同键重放与异体 409/并发 -7 一成一败终值 3 一笔流水） | 来源关联/多采购剩余入库属 F |
+| R14 成品库存  | 已实现待验收    | product_inventory（身份=规范化名称+规格+来源 → product_key uk）+ 流水共用；POST /inventory/products/adjust（ADM）；GET /inventory/products?keyword= | H2 集成通过；真实 PG 2026-12-03 实测（规范化身份唯一/首建并发两次 +1 → 1 身份余 2 两笔流水/包装发货无自动库存变动） | 超产手工转库/来源余量校验属 F（A21） |
 | R15 利润     | 未实现           | —                                                                                                 | —                                                                                  | —                                   |
 | R16 时间线与状态 | 未实现           | —                                                                                                 | —                                                                                  | 状态机口径已定（docs/state-and-quantity.md） |
 | R17 附件     | 未实现           | —                                                                                                 | —                                                                                  | —                                   |

@@ -62,6 +62,9 @@
 | production_feedback | quantity / produced_by / produced_at / note | INTEGER / UUID / TIMESTAMPTZ / VARCHAR(255) | 本次工艺完成量/操作者 | 一次反馈=本次完成量（A10） |
 | package_record | id / order_id / quantity / packed_by / packed_at / note | UUID / UUID / INTEGER>0 / UUID / TIMESTAMPTZ / VARCHAR(255) | 包装明细（累计式） | 可包装剩余=放行量−累计（A14） |
 | shipment_record | id / order_id / quantity / shipped_by / shipped_at / note | 同上 | 发货明细（累计式，幂等键在 idempotency_request op=shipment.register） | 可发货剩余=包装累计−发货累计（A15） |
+| part_inventory | id / part_id / quantity / updated_at | UUID / UUID(uk) / INTEGER≥0 / TIMESTAMPTZ | 配件库存（身份=part_id） | 首次调整建账；不自动增减（R13） |
+| product_inventory | id / product_key / product_name / spec / source / quantity | UUID / VARCHAR(64)(uk) / … | 成品库存（身份=规范化名称+规格+来源 的 SHA-256） | 首建并发安全（R14/A20） |
+| inventory_log | inventory_type / delta / before/after_quantity / reason / operator | PART\|PRODUCT / … | 两类库存共用流水 | before+delta=after；幂等结果绑定流水 ID（A19） |
 
 ### V9 登记表（R09，2026-11-29）
 

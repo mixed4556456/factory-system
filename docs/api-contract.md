@@ -49,6 +49,16 @@
 - `POST /orders/{id}/shipments`（LOGISTICS）：请求头 `Idempotency-Key` 必填（R25 约定，op=shipment.register）；body `{quantity, note?}`；quantity ≤ min(可发货剩余, 应交剩余)；发货累计=应交量 → 订单 COMPLETED。错误：403 SHIPPING_NOT_TRIGGERED / 409 QUANTITY_EXCEEDS_GATE、ORDER_COMPLETED、IDEMPOTENCY_CONFLICT。同键同体重放原结果（replayed=true，累计不变）。
 - `GET /orders/{id}/logistics`（登录即可读）：`{releasedQuantity, packagedAccumulated, shippedAccumulated, packageRemaining, shipRemaining, owedRemaining, packagingDispatched, shippingTriggered}`——后台与现场同一汇总口径（A14）。
 
+## 接口卡：库存（R13/R14 M，已实现 0.9.0）
+
+- `GET /inventory/parts?keyword=`（登录）：配件库存 + 名称/规格包含搜索；未建账显示 null。
+- `GET /inventory/products?keyword=`（登录）：成品库存 + 搜索（身份=规范化名称|规格|来源）。
+- `GET /inventory/logs?keyword=&limit=`（登录）：流水（before/delta/after + 原因 + 操作者）。
+- `POST /inventory/parts/{partId}/adjust`（ADMIN，`Idempotency-Key` 必填）：body `{delta, reason}`；delta≠0、原因必填、after≥0（400 QUANTITY_INSUFFICIENT）；首次调整建账（并发 uk 兜底重试）。
+- `POST /inventory/products/adjust`（ADMIN，幂等键必填）：body `{productName, spec?, source?, delta, reason}`；身份键=规范化名称|规格|来源 → 并发首建安全（重试至多 3 次）。
+- 幂等（A19）：op=inventory.adjust，摘要绑定 inventoryType+资源+delta+reason——同键同体重放原流水 ID、换 delta 或换资源均 409；幂等记录与业务同事务（审计失败整体回滚）。
+- 口径：库存不随到货/投产/包装/发货自动增减；全部调整留痕。
+
 ## 接口卡：质检（R09 M，已实现 0.7.0）
 
 - 需求/场景：R09；A12。职责分离：「记录检查结果」（QC）≠「决定后续处理」（ADM）。

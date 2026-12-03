@@ -1,0 +1,243 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import {
+  me,
+  Actor,
+  listPartInventory,
+  listProductInventory,
+  listInventoryLogs,
+  adjustPartInventory,
+  adjustProductInventory,
+  newIdempotencyKey,
+  ApiClientError,
+  InventoryItem,
+  InventoryLog
+} from '../lib/api'
+
+// 库存页（R13/R14 M）。口径在服务端：delta≠0、原因必填、非负守卫、幂等键绑定资源与意图；
+// 库存不随到货/投产/包装/发货自动增减（08_业务规则参考.md §8）。
+const user = ref<Actor | null>(null)
+const loading = ref(false)
+const errorMsg = ref('')
+const resultMsg = ref('')
+const unknownResult = ref(false)
+
+const keyword = ref('')
+const partItems = ref<InventoryItem[]>([])
+const productItems = ref<InventoryItem[]>([])
+const logs = ref<InventoryLog[]>([])
+
+const isAdmin = computed(() => user.value?.role === 'ADMIN')
+
+// 配件调整表单（按 partId 存草稿）
+const partDelta = ref<Record<string, string>>({})
+const partReason = ref<Record<string, string>>({})
+// 成品调整表单（新增/调整共用一行草稿）
+const prodName = ref('')
+const prodSpec = ref('')
+const prodSource = ref('')
+const prodDelta = ref('')
+const prodReason = ref('')
+
+async function refresh() {
+  loading.value = true
+  errorMsg.value = ''
+  try {
+    const [p, pr, l] = await Promise.all([
+      listPartInventory(keyword.value),
+      listProductInventory(keyword.value),
+      listInventoryLogs(keyword.value, 30)
+    ])
+    partItems.value = p.items ?? []
+    productItems.value = pr.items ?? []
+    logs.value = l.logs ?? []
+  } catch (err) {
+    errorMsg.value = err instanceof ApiClientError ? err.message : '加载失败'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function run(confirmText: string, action: () => Promise<string>) {
+  if (!window.confirm(confirmText)) return
+  errorMsg.value = ''
+  resultMsg.value = ''
+  unknownResult.value = false
+  try {
+    resultMsg.value = await action()
+    await refresh()
+  } catch (err) {
+    if (err instanceof ApiClientError && err.unknown) unknownResult.value = true
+    errorMsg.value = err instanceof ApiClientError ? err.message : '操作失败'
+  }
+}
+
+const doAdjustPart = (item: InventoryItem) => {
+  const delta = Number(partDelta.value[item.partId!])
+  const reason = (partReason.value[item.partId!] ?? '').trim()
+  if (!item.inventoryId && delta <= 0) {
+    errorMsg.value = '首次建账只能正数入库'
+    return
+  }
+  if (!Number.isInteger(delta) || delta === 0) {
+    errorMsg.value = '调整数量必须为非 0 整数'
+    return
+  }
+  if (!reason) {
+    errorMsg.value = '调整原因必填'
+    return
+  }
+  return run(`确认调整配件「${item.displayName}」库存 ${delta > 0 ? '+' : ''}${delta}（原因：${reason}）？`, async () => {
+    const res = await adjustPartInventory(item.partId!, newIdempotencyKey(), delta, reason)
+    partDelta.value[item.partId!] = ''
+    partReason.value[item.partId!] = ''
+    return res.adjustment.replayed
+      ? '重复请求已重放，余量未变'
+      : `调整成功：${res.adjustment.beforeQuantity} → ${res.adjustment.afterQuantity}`
+  })
+}
+
+const doAdjustProduct = () => {
+  const delta = Number(prodDelta.value)
+  const reason = prodReason.value.trim()
+  if (!prodName.value.trim()) {
+    errorMsg.value = '成品名称必填'
+    return
+  }
+  if (!Number.isInteger(delta) || delta === 0) {
+    errorMsg.value = '调整数量必须为非 0 整数'
+    return
+  }
+  if (!reason) {
+    errorMsg.value = '调整原因必填'
+    return
+  }
+  return run(`确认调整成品「${prodName.value.trim()}」库存 ${delta > 0 ? '+' : ''}${delta}（原因：${reason}）？`, async () => {
+    const res = await adjustProductInventory(newIdempotencyKey(), {
+      productName: prodName.value.trim(),
+      spec: prodSpec.value.trim() || undefined,
+      source: prodSource.value.trim() || undefined,
+      delta,
+      reason
+    })
+    prodDelta.value = ''
+    prodReason.value = ''
+    return res.adjustment.replayed
+      ? '重复请求已重放，余量未变'
+      : `调整成功：${res.adjustment.beforeQuantity} → ${res.adjustment.afterQuantity}`
+  })
+}
+
+onMounted(async () => {
+  try {
+    user.value = (await me()).user
+  } catch {
+    // 未登录由路由守卫处理
+  }
+  await refresh()
+})
+</script>
+
+<template>
+  <section class="page">
+    <h2>库存（配件 / 成品）</h2>
+    <p class="muted">
+      库存仅手工调整（不随到货/投产/包装/发货自动增减）。调整需原因必填、数量非 0、余量不可为负；
+      每笔调整绑定幂等键，重复提交不会重复累计。身份：配件按产品，成品按「名称+规格+来源」。
+    </p>
+
+    <div class="toolbar">
+      <input v-model="keyword" type="text" placeholder="按名称/规格搜索" @keyup.enter="refresh" />
+      <button :disabled="loading" @click="refresh">搜索</button>
+    </div>
+
+    <p v-if="unknownResult" class="warn">请求结果未知（网络中断），请刷新页面核实后再操作。</p>
+    <p v-if="!user" class="warn">尚未登录：库存数据与操作需要登录后可见。</p>
+    <p v-if="errorMsg" class="error">{{ errorMsg }}</p>
+    <p v-if="resultMsg" class="ok">{{ resultMsg }}</p>
+
+    <h3>配件库存</h3>
+    <table class="table">
+      <thead>
+        <tr>
+          <th>名称</th>
+          <th>规格</th>
+          <th>当前余量</th>
+          <th v-if="isAdmin">调整（数量 / 原因）</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="it in partItems" :key="it.partId ?? it.displayName">
+          <td>{{ it.displayName }}</td>
+          <td>{{ it.spec ?? '—' }}</td>
+          <td>{{ it.quantity ?? '未建账' }}</td>
+          <td v-if="isAdmin" class="actions">
+            <span class="inline-form">
+              <input v-model="partDelta[it.partId!]" type="number" placeholder="±数量" style="width:90px" />
+              <input v-model="partReason[it.partId!]" type="text" placeholder="原因" style="width:140px" />
+              <button :disabled="loading" @click="doAdjustPart(it)">调整</button>
+            </span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>成品库存</h3>
+    <table class="table" v-if="productItems.length">
+      <thead>
+        <tr>
+          <th>名称</th>
+          <th>规格</th>
+          <th>来源</th>
+          <th>当前余量</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="it in productItems" :key="it.productKey ?? it.displayName">
+          <td>{{ it.displayName }}</td>
+          <td>{{ it.spec ?? '—' }}</td>
+          <td>{{ it.source ?? '—' }}</td>
+          <td>{{ it.quantity }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <p v-else class="muted">暂无成品库存身份（首次调整时自动建账）。</p>
+
+    <template v-if="isAdmin">
+      <h3>成品调整</h3>
+      <div class="toolbar">
+        <input v-model="prodName" type="text" placeholder="成品名称*" />
+        <input v-model="prodSpec" type="text" placeholder="规格" />
+        <input v-model="prodSource" type="text" placeholder="来源（可选）" />
+        <input v-model="prodDelta" type="number" placeholder="±数量" style="width:90px" />
+        <input v-model="prodReason" type="text" placeholder="原因*" />
+        <button :disabled="loading" @click="doAdjustProduct">调整</button>
+      </div>
+    </template>
+
+    <h3>库存流水</h3>
+    <table class="table" v-if="logs.length">
+      <thead>
+        <tr>
+          <th>类别</th>
+          <th>名称</th>
+          <th>调整</th>
+          <th>变更前</th>
+          <th>变更后</th>
+          <th>原因</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="l in logs" :key="l.logId">
+          <td>{{ l.inventoryType === 'PART' ? '配件' : '成品' }}</td>
+          <td>{{ l.displayName }}</td>
+          <td>{{ l.delta > 0 ? '+' : '' }}{{ l.delta }}</td>
+          <td>{{ l.beforeQuantity }}</td>
+          <td>{{ l.afterQuantity }}</td>
+          <td>{{ l.reason }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <p v-else class="muted">暂无流水。</p>
+  </section>
+</template>

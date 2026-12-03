@@ -554,3 +554,77 @@ export function registerShipment(orderId: string, idempotencyKey: string, quanti
     body: JSON.stringify({ quantity, note })
   })
 }
+
+// ---- 库存（R13 配件 / R14 成品 M；手工调整+流水+搜索；幂等键必填）----
+
+export interface InventoryItem {
+  inventoryId: string | null
+  displayName: string
+  spec: string | null
+  source: string | null
+  quantity: number | null
+  partId: string | null
+  productKey: string | null
+}
+
+export interface AdjustResult {
+  logId: string
+  inventoryType: 'PART' | 'PRODUCT'
+  resourceKey: string
+  delta: number
+  beforeQuantity: number
+  afterQuantity: number
+  replayed: boolean
+}
+
+export interface InventoryLog {
+  logId: string
+  inventoryType: 'PART' | 'PRODUCT'
+  resourceKey: string
+  displayName: string
+  delta: number
+  beforeQuantity: number
+  afterQuantity: number
+  reason: string
+  operatedAt: string
+}
+
+export function listPartInventory(keyword?: string): Promise<{ items: InventoryItem[] }> {
+  const q = keyword?.trim() ? `?keyword=${encodeURIComponent(keyword.trim())}` : ''
+  return apiRequest(`/inventory/parts${q}`, { credentials: 'include' })
+}
+
+export function listProductInventory(keyword?: string): Promise<{ items: InventoryItem[] }> {
+  const q = keyword?.trim() ? `?keyword=${encodeURIComponent(keyword.trim())}` : ''
+  return apiRequest(`/inventory/products${q}`, { credentials: 'include' })
+}
+
+export function listInventoryLogs(keyword?: string, limit = 50): Promise<{ logs: InventoryLog[] }> {
+  const params = new URLSearchParams({ limit: String(limit) })
+  if (keyword?.trim()) params.set('keyword', keyword.trim())
+  return apiRequest(`/inventory/logs?${params.toString()}`, { credentials: 'include' })
+}
+
+export function adjustPartInventory(partId: string, idempotencyKey: string, delta: number, reason: string): Promise<{ adjustment: AdjustResult }> {
+  return apiRequest(`/inventory/parts/${partId}/adjust`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify({ delta, reason })
+  })
+}
+
+export function adjustProductInventory(idempotencyKey: string, body: {
+  productName: string
+  spec?: string
+  source?: string
+  delta: number
+  reason: string
+}): Promise<{ adjustment: AdjustResult }> {
+  return apiRequest('/inventory/products/adjust', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify(body)
+  })
+}
