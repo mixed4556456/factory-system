@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import StatusBadge from '../components/StatusBadge.vue'
+import { ORDER_STATUS } from '../lib/status'
 import {
   me,
   Actor,
@@ -159,7 +161,7 @@ onMounted(async () => {
       <tbody>
         <tr v-for="o in orders" :key="o.id">
           <td>{{ o.orderNo }}</td>
-          <td>{{ logistics[o.id]?.status ?? o.status }}</td>
+          <td><StatusBadge :value="logistics[o.id]?.status ?? o.status" :map="ORDER_STATUS" /></td>
           <td>{{ logistics[o.id]?.orderQuantity ?? o.quantity }}</td>
           <td>{{ logistics[o.id] ? logistics[o.id]!.releasedQuantity : '—' }}</td>
           <td>{{ logistics[o.id] ? logistics[o.id]!.packagedAccumulated : '—' }}</td>

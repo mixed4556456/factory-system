@@ -1,0 +1,63 @@
+/**
+ * 状态双语映射与徽章色调（界面显示层；后端英文状态值不变）。
+ *
+ * 色调规则（用户确认 2026-12-03）：
+ * - 红（pending）：标签含"待"——尚未开始，需要行动；
+ * - 绿（done）：标签含"完成/已"——该阶段已完结；
+ * - 黄（active）：标签含"中"——正在进行；RECORDED 已录入待决策 按用户指定归黄。
+ */
+
+export type StatusTone = 'pending' | 'active' | 'done'
+
+export interface StatusBadge {
+  /** 中文标签。 */
+  label: string
+  /** 英文原值（对照显示 + title 提示）。 */
+  code: string
+  /** 徽章色调。 */
+  tone: StatusTone
+}
+
+function badge(label: string, tone: StatusTone): (code: string) => StatusBadge {
+  return (code: string) => ({ label, code, tone })
+}
+
+/** 订单状态（orders.status，8 个，V5 CHECK）。 */
+export const ORDER_STATUS: Record<string, StatusBadge> = {
+  PENDING_PURCHASE: badge('待采购', 'pending')('PENDING_PURCHASE'),
+  PURCHASING: badge('采购中', 'active')('PURCHASING'),
+  IN_PRODUCTION: badge('生产中', 'active')('IN_PRODUCTION'),
+  PENDING_QC: badge('待质检', 'pending')('PENDING_QC'),
+  QC_DONE: badge('质检完成', 'done')('QC_DONE'),
+  PACKING: badge('包装中', 'active')('PACKING'),
+  SHIPPING: badge('发货中', 'active')('SHIPPING'),
+  COMPLETED: badge('已完成', 'done')('COMPLETED')
+}
+
+/** 采购单状态（purchase_order.status，V6）。 */
+export const PURCHASE_STATUS: Record<string, StatusBadge> = {
+  PENDING_ARRIVAL: badge('待到货', 'pending')('PENDING_ARRIVAL'),
+  ARRIVED: badge('已到货', 'done')('ARRIVED')
+}
+
+/** 生产任务状态（production_task.status，V8）。 */
+export const TASK_STATUS: Record<string, StatusBadge> = {
+  PENDING_FEEDBACK: badge('待反馈', 'pending')('PENDING_FEEDBACK'),
+  FEEDBACK_DONE: badge('反馈完成', 'done')('FEEDBACK_DONE')
+}
+
+/** 质检状态（后端由 decision 派生）。 */
+export const QC_STATUS: Record<string, StatusBadge> = {
+  PENDING_RECORD: badge('待录入', 'pending')('PENDING_RECORD'),
+  RECORDED: badge('已录入待决策', 'active')('RECORDED'),
+  PASSED: badge('已放行', 'done')('PASSED')
+}
+
+/**
+ * 查映射：命中返回徽章对象；未命中返回兜底徽章（黄色、标签=英文原值），
+ * 保证后端新增状态时前端不空白。
+ */
+export function statusBadge(map: Record<string, StatusBadge>, value: string | null | undefined): StatusBadge {
+  if (!value) return badge('—', 'active')('-')
+  return map[value] ?? badge(value, 'active')(value)
+}

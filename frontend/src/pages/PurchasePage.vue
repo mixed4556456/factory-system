@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import StatusBadge from '../components/StatusBadge.vue'
+import { PURCHASE_STATUS } from '../lib/status'
 import {
   listOrders,
   listSuppliers,
@@ -218,7 +220,7 @@ onMounted(() => {
           <td>{{ p.quantity }}</td>
           <td>¥{{ p.unitPrice }}</td>
           <td>¥{{ p.totalAmount }}</td>
-          <td>{{ p.status === 'PENDING_ARRIVAL' ? '待到货' : '已到货' }}</td>
+          <td><StatusBadge :value="p.status" :map="PURCHASE_STATUS" /></td>
           <td>
             <button v-if="p.status === 'PENDING_ARRIVAL'" class="link-btn" @click="openArrival(p)">登记到货</button>
           </td>

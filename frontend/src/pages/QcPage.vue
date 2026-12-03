@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import StatusBadge from '../components/StatusBadge.vue'
+import { QC_STATUS } from '../lib/status'
 import {
   me,
   Actor,
@@ -37,12 +39,6 @@ const inspectedQty = ref('')
 const qualifiedQty = ref('')
 const unqualifiedQty = ref('')
 const inspectSubmitting = ref(false)
-
-function statusText(s: string): string {
-  if (s === 'PASSED') return '已放行'
-  if (s === 'RECORDED') return '已录入待决策'
-  return '待录入'
-}
 
 async function refresh() {
   loading.value = true
@@ -204,7 +200,7 @@ onMounted(async () => {
           <td>{{ r.qualifiedQuantity ?? '—' }}</td>
           <td>{{ r.unqualifiedQuantity ?? '—' }}</td>
           <td>{{ r.releasedQuantity }}</td>
-          <td>{{ statusText(r.status) }}</td>
+          <td><StatusBadge :value="r.status" :map="QC_STATUS" /></td>
           <td>
             <button v-if="isQc && r.status === 'PENDING_RECORD'" class="link-btn" @click="openInspect(r)">录入检验</button>
             <button v-if="isAdmin && r.status === 'RECORDED'" class="link-btn" @click="submitPass(r)">PASS 放行</button>

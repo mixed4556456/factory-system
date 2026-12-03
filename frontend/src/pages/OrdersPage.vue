@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import StatusBadge from '../components/StatusBadge.vue'
+import { ORDER_STATUS } from '../lib/status'
 import {
   listCustomers,
   listParts,
@@ -170,7 +172,7 @@ onMounted(() => {
           <td>¥{{ o.unitPrice }}</td>
           <td>¥{{ o.totalAmount }}</td>
           <td>{{ o.dueDate }}</td>
-          <td>{{ o.status }}</td>
+          <td><StatusBadge :value="o.status" :map="ORDER_STATUS" /></td>
         </tr>
       </tbody>
     </table>

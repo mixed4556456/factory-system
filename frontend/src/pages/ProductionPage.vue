@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import StatusBadge from '../components/StatusBadge.vue'
+import { TASK_STATUS } from '../lib/status'
 import {
   me,
   Actor,
@@ -251,7 +253,7 @@ onMounted(async () => {
           <td>{{ t.feedbackAccumulated }}</td>
           <!-- R08：unitPrice 为 null 表示服务端未下发单价（不靠前端隐藏） -->
           <td>{{ t.unitPrice === null ? '—' : `¥${t.unitPrice}` }}</td>
-          <td>{{ t.status === 'PENDING_FEEDBACK' ? '待反馈' : '已完成' }}</td>
+          <td><StatusBadge :value="t.status" :map="TASK_STATUS" /></td>
           <td>
             <button
               v-if="isProduction && t.status === 'PENDING_FEEDBACK' && remaining(t) > 0"
