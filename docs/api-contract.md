@@ -104,6 +104,15 @@
 - 表：orders + sequence_counter（order_no，SELECT FOR UPDATE 串行发号）。幂等：非幂等入口；唯一展示号 uk 兜底。
 - 空状态：`orders:[]`。关联验收：A04、A05。
 
+## 接口卡：订单利润（R15，M；已实现 0.10.0）
+
+- 需求/场景：R15；A22。成本口径对现场敏感，仅 ADMIN 可见（与 R08 裁剪一致）。
+- 方法与路径：`GET /api/v1/orders/{id}/profit`。
+- 认证：仅 ADMIN；非 ADMIN 403 `FORBIDDEN`，未登录 401。
+- 成功响应：`200 {"profit":{"orderId","orderNo","orderStatus","salesAmount","purchaseCost","productionCost","profit","marginRate"}}`；金额两位小数字符串（BigDecimal 序列化），marginRate 4 位小数（毛利率=利润/销售额）。
+- 口径：销售额=订单单价×数量；采购成本=采购单价格快照×数量；生产成本=任务量×工艺单价；销售额为 0 → 毛利率按 0；负利润如实保留。
+- 错误码：订单不存在 `404 NOT_FOUND`。只读计算端点，无幂等键。关联验收：A22。
+
 ## 接口卡：采购单（R04，M 一单一采、单配件）
 
 - 需求/场景：R04；A06。

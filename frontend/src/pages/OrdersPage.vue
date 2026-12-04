@@ -7,19 +7,53 @@ import {
   listParts,
   listOrders,
   createOrder,
+  orderProfit,
+  me,
   Customer,
   Part,
   OrderView,
+  ProfitView,
   ApiClientError
 } from '../lib/api'
 
 // 订单页（R03 M）：列表检索 + 建单。守卫在服务端；此页仅消费 operation-summary 语义。
+// R15：利润口径（销售额−采购−生产成本）仅管理员可见，字段裁剪在服务端（R08 一致）。
 const orders = ref<OrderView[]>([])
 const totalElements = ref(0)
 const keyword = ref('')
 const loading = ref(false)
 const errorMsg = ref('')
 const unknownResult = ref(false)
+const isAdmin = ref(false)
+
+// 利润面板（仅 ADMIN）
+const profitPanel = ref(false)
+const profitLoading = ref(false)
+const profitData = ref<ProfitView | null>(null)
+
+async function showProfit(orderId: string) {
+  profitPanel.value = true
+  profitLoading.value = true
+  profitData.value = null
+  try {
+    const res = await orderProfit(orderId)
+    profitData.value = res.profit
+  } catch (e) {
+    handleApiError(e)
+    profitPanel.value = false
+  } finally {
+    profitLoading.value = false
+  }
+}
+
+async function checkRole() {
+  try {
+    const res = await me()
+    isAdmin.value = res.user.role === 'ADMIN'
+  } catch {
+    isAdmin.value = false
+  }
+}
 
 const customers = ref<Customer[]>([])
 const parts = ref<Part[]>([])
@@ -125,6 +159,7 @@ async function submitOrder() {
 onMounted(() => {
   refresh()
   loadMasterData()
+  checkRole()
 })
 </script>
 
@@ -161,6 +196,7 @@ onMounted(() => {
           <th>金额</th>
           <th>交期</th>
           <th>状态</th>
+          <th v-if="isAdmin">利润</th>
         </tr>
       </thead>
       <tbody>
@@ -173,10 +209,32 @@ onMounted(() => {
           <td>¥{{ o.totalAmount }}</td>
           <td>{{ o.dueDate }}</td>
           <td><StatusBadge :value="o.status" :map="ORDER_STATUS" /></td>
+          <td v-if="isAdmin"><button class="link-btn" @click="showProfit(o.id)">查看</button></td>
         </tr>
       </tbody>
     </table>
     <p class="hint" v-if="orders.length">共 {{ totalElements }} 条</p>
+
+    <!-- R15 利润面板（仅 ADMIN，服务端兜底 403） -->
+    <div v-if="profitPanel" class="order-form">
+      <h3>订单利润（销售额 − 采购成本 − 生产成本）</h3>
+      <p v-if="profitLoading" class="hint">计算中…</p>
+      <template v-else-if="profitData">
+        <table class="data-table">
+          <tbody>
+            <tr><th>展示号</th><td>{{ profitData.orderNo }}</td></tr>
+            <tr><th>销售额</th><td>¥{{ profitData.salesAmount }}</td></tr>
+            <tr><th>采购成本</th><td>¥{{ profitData.purchaseCost }}</td></tr>
+            <tr><th>生产成本</th><td>¥{{ profitData.productionCost }}</td></tr>
+            <tr><th>利润</th><td>¥{{ profitData.profit }}</td></tr>
+            <tr><th>毛利率</th><td>{{ (Number(profitData.marginRate) * 100).toFixed(2) }}%</td></tr>
+          </tbody>
+        </table>
+        <div class="form-actions">
+          <button type="button" class="secondary" @click="profitPanel = false">关闭</button>
+        </div>
+      </template>
+    </div>
 
     <div v-if="showForm" class="order-form">
       <h3>新建订单</h3>

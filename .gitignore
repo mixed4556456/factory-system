@@ -24,4 +24,6 @@ Thumbs.db
 coverage/
 .mvn/wrapper/*.jar.tmp
 
+# 大文件
 frontend/tsconfig.tsbuildinfo
+profile_example.html

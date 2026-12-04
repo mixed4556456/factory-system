@@ -230,6 +230,23 @@ export function createOrder(body: {
   })
 }
 
+// ---- 订单利润（R15，M：仅 ADMIN；销售额−采购−生产成本）----
+
+export interface ProfitView {
+  orderId: string
+  orderNo: string
+  orderStatus: string
+  salesAmount: string
+  purchaseCost: string
+  productionCost: string
+  profit: string
+  marginRate: string
+}
+
+export function orderProfit(orderId: string): Promise<{ profit: ProfitView }> {
+  return apiRequest(`/orders/${orderId}/profit`, { credentials: 'include' })
+}
+
 // ---- 采购（R04，M：一订单一采购单、单配件、手选供应商）----
 
 export interface PurchaseView {

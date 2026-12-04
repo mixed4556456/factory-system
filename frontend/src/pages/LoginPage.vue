@@ -9,6 +9,7 @@ const router = useRouter()
 
 const username = ref('')
 const password = ref('')
+const showPassword = ref(false)
 const submitting = ref(false)
 const errorMsg = ref('')
 const unknownResult = ref(false)
@@ -53,7 +54,23 @@ async function onSubmit() {
       </label>
       <label>
         密码
-        <input v-model="password" type="password" autocomplete="current-password" :disabled="submitting" />
+        <span class="password-wrap">
+          <input
+            v-model="password"
+            :type="showPassword ? 'text' : 'password'"
+            autocomplete="current-password"
+            :disabled="submitting"
+          />
+          <button
+            type="button"
+            class="toggle-password"
+            :aria-label="showPassword ? '隐藏密码' : '显示密码'"
+            :title="showPassword ? '隐藏密码' : '显示密码'"
+            @click="showPassword = !showPassword"
+          >
+            {{ showPassword ? '🙈' : '👁' }}
+          </button>
+        </span>
       </label>
       <button type="submit" :disabled="submitting">
         {{ submitting ? '登录中…' : '登录' }}
@@ -64,3 +81,32 @@ async function onSubmit() {
     </form>
   </section>
 </template>
+
+<style scoped>
+.password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-wrap input {
+  width: 100%;
+  padding-right: 48px; /* 给右侧按钮留出空间，避免文字重叠 */
+}
+
+.toggle-password {
+  position: absolute;
+  right: 6px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  padding: 4px;
+  color: var(--text-secondary, #9aa0a6);
+}
+
+.toggle-password:hover {
+  opacity: 0.75;
+}
+</style>

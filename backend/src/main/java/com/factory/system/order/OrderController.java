@@ -21,9 +21,11 @@ import java.util.UUID;
 public class OrderController {
 
     private final OrderService service;
+    private final ProfitService profitService;
 
-    public OrderController(OrderService service) {
+    public OrderController(OrderService service, ProfitService profitService) {
         this.service = service;
+        this.profitService = profitService;
     }
 
     @PostMapping
@@ -51,5 +53,12 @@ public class OrderController {
     @GetMapping("/{id}")
     public Map<String, Object> detail(@PathVariable UUID id) {
         return Map.of("order", service.detail(id));
+    }
+
+    /** R15 订单利润（仅 ADMIN）：销售额−采购−生产成本；成本字段对现场角色敏感（R08）。 */
+    @GetMapping("/{id}/profit")
+    public Map<String, Object> profit(@PathVariable UUID id, HttpServletRequest request) {
+        RoleGuard.requireRole(request, "ADMIN");
+        return Map.of("profit", profitService.profit(id));
     }
 }

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { me, logout, Actor, ApiClientError } from './lib/api'
+import { roleLabel } from './lib/status'
 
 // 会话主体由服务端下发（/auth/me），前端不自报角色（R01/R08）。
 const user = ref<Actor | null>(null)
@@ -19,6 +20,14 @@ async function refreshUser() {
   }
 }
 
+// 登录/登出都是前端路由跳转（页面不重载），
+// 每次导航后重新拉取会话，保证右上角登录状态与实际一致。
+watch(() => router.currentRoute.value.fullPath, () => {
+  refreshUser()
+})
+
+onMounted(refreshUser)
+
 async function onLogout() {
   try {
     await logout()
@@ -33,7 +42,6 @@ async function onLogout() {
   }
 }
 
-onMounted(refreshUser)
 </script>
 
 <template>
@@ -49,7 +57,7 @@ onMounted(refreshUser)
         <RouterLink to="/logistics">物流</RouterLink>
         <RouterLink to="/inventory">库存</RouterLink>
         <template v-if="checked && user">
-          <span class="user-chip">{{ user.username }}（{{ user.role }}）</span>
+          <span class="user-chip">{{ user.username }}（{{ roleLabel(user.role) }}）</span>
           <button class="link-btn" @click="onLogout">登出</button>
         </template>
         <RouterLink v-else-if="checked" to="/login">登录</RouterLink>

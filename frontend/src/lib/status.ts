@@ -61,3 +61,17 @@ export function statusBadge(map: Record<string, StatusBadge>, value: string | nu
   if (!value) return badge('—', 'active')('-')
   return map[value] ?? badge(value, 'active')(value)
 }
+
+/** 角色中文名对照（双语展示：admin（管理员））。未命中兜底显示英文原值。 */
+export const ROLE_LABELS: Record<string, string> = {
+  ADMIN: '管理员',
+  PRODUCTION: '生产',
+  QC: '质检',
+  LOGISTICS: '物流',
+  PACKING: '包装'
+}
+
+export function roleLabel(role: string | null | undefined): string {
+  if (!role) return ''
+  return ROLE_LABELS[role] ?? role
+}
