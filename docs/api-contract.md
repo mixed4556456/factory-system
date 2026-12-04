@@ -113,6 +113,24 @@
 - 口径：销售额=订单单价×数量；采购成本=采购单价格快照×数量；生产成本=任务量×工艺单价；销售额为 0 → 毛利率按 0；负利润如实保留。
 - 错误码：订单不存在 `404 NOT_FOUND`。只读计算端点，无幂等键。关联验收：A22。
 
+## 接口卡：订单时间线（R16，M；已实现 0.11.0）
+
+- 需求/场景：R16；A23。全流程事件投影，前端不可点亮流程、系统禁 PATCH 状态。
+- 方法与路径：`GET /api/v1/orders/{id}/timeline`。
+- 认证：登录即可（时间线不含成本口径）。
+- 成功响应：`200 {"orderId","orderNo","orderStatus","events":[{at(ISO8601),actor,event,quantity,note}]}`，按 at 升序。
+- 事件集合（来源均为落库记录）：ORDER_CREATED、PURCHASE_CREATED、ARRIVAL_RECORDED、PRODUCTION_DISPATCHED、PRODUCTION_FEEDBACK、QC_DISPATCHED、QC_RECORDED、QC_PASS（decision 拼接，含 QC_ 前缀）、PACKAGING_RECORDED、SHIPMENT_RECORDED、ORDER_COMPLETED（由发货累计≥订单量推导，取最后一条发货时间）。packaging_dispatched/shipping_triggered 标记无独立时间戳，不作为独立事件。
+- 错误码：订单不存在 `404 NOT_FOUND`。只读端点。关联验收：A23。
+
+## 接口卡：订单导出（R19，M；已实现 0.11.0）
+
+- 需求/场景：R19；A26。真实数据 xlsx，现场角色请求导出 403。
+- 方法与路径：`GET /api/v1/orders/export?keyword=&status=`。
+- 认证：仅 ADMIN；非 ADMIN 403 `FORBIDDEN`，未登录 401。
+- 成功响应：`200` 二进制 xlsx（`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`，Content-Disposition attachment，filename=orders-yyyymmdd.xlsx）。
+- 列：展示号/客户/产品/数量/单价/金额/交期/状态/规格/备注；筛选与排序同列表接口；列不含成本口径（利润仅 R15 端点）。
+- 错误码：无业务错误（403/401 由权限裁决）。关联验收：A26。
+
 ## 接口卡：采购单（R04，M 一单一采、单配件）
 
 - 需求/场景：R04；A06。

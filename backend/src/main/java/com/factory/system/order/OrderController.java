@@ -2,6 +2,7 @@ package com.factory.system.order;
 
 import com.factory.system.auth.RoleGuard;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
 import java.util.Map;
 import java.util.UUID;
 
@@ -22,10 +24,15 @@ public class OrderController {
 
     private final OrderService service;
     private final ProfitService profitService;
+    private final TimelineService timelineService;
+    private final OrderExportService exportService;
 
-    public OrderController(OrderService service, ProfitService profitService) {
+    public OrderController(OrderService service, ProfitService profitService,
+                           TimelineService timelineService, OrderExportService exportService) {
         this.service = service;
         this.profitService = profitService;
+        this.timelineService = timelineService;
+        this.exportService = exportService;
     }
 
     @PostMapping
@@ -60,5 +67,21 @@ public class OrderController {
     public Map<String, Object> profit(@PathVariable UUID id, HttpServletRequest request) {
         RoleGuard.requireRole(request, "ADMIN");
         return Map.of("profit", profitService.profit(id));
+    }
+
+    /** R16 订单时间线（登录即可）：后端事件聚合（操作者/时间/数量），真实数据投影。 */
+    @GetMapping("/{id}/timeline")
+    public Map<String, Object> timeline(@PathVariable UUID id) {
+        return timelineService.timeline(id);
+    }
+
+    /** R19 订单导出（仅 ADMIN）：真实数据 xlsx，支持与列表一致的筛选条件；现场角色 403（A26）。 */
+    @GetMapping("/export")
+    public void export(@RequestParam(required = false) String keyword,
+                       @RequestParam(required = false) String status,
+                       HttpServletRequest request,
+                       HttpServletResponse response) throws IOException {
+        RoleGuard.requireRole(request, "ADMIN");
+        exportService.export(keyword, status, response);
     }
 }

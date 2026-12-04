@@ -75,3 +75,22 @@ export function roleLabel(role: string | null | undefined): string {
   if (!role) return ''
   return ROLE_LABELS[role] ?? role
 }
+
+/** R16 时间线事件中文对照。未命中兜底显示英文原值。 */
+export const TIMELINE_EVENT_LABELS: Record<string, string> = {
+  ORDER_CREATED: '创建订单',
+  PURCHASE_CREATED: '创建采购单',
+  ARRIVAL_RECORDED: '登记到货',
+  PRODUCTION_DISPATCHED: '下发生产',
+  PRODUCTION_FEEDBACK: '生产反馈',
+  QC_DISPATCHED: '下发质检',
+  QC_RECORDED: '质检录入',
+  QC_PASS: '质检放行',
+  PACKAGING_RECORDED: '登记包装',
+  SHIPMENT_RECORDED: '登记发货',
+  ORDER_COMPLETED: '订单完成'
+}
+
+export function timelineEventLabel(event: string): string {
+  return TIMELINE_EVENT_LABELS[event] ?? event
+}

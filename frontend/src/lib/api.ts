@@ -247,6 +247,45 @@ export function orderProfit(orderId: string): Promise<{ profit: ProfitView }> {
   return apiRequest(`/orders/${orderId}/profit`, { credentials: 'include' })
 }
 
+// ---- 订单时间线（R16）与导出（R19）----
+
+export interface TimelineEvent {
+  at: string
+  actor: string
+  event: string
+  quantity: number | null
+  note: string | null
+}
+
+export function orderTimeline(orderId: string): Promise<{
+  orderId: string
+  orderNo: string
+  orderStatus: string
+  events: TimelineEvent[]
+}> {
+  return apiRequest(`/orders/${orderId}/timeline`, { credentials: 'include' })
+}
+
+/** 导出 xlsx（仅 ADMIN）：走 blob 下载，由浏览器保存文件。 */
+export async function exportOrders(keyword: string): Promise<void> {
+  const params = new URLSearchParams()
+  if (keyword.trim()) params.set('keyword', keyword.trim())
+  const res = await fetch(`/api/v1/orders/export?${params.toString()}`, {
+    credentials: 'include'
+  })
+  if (!res.ok) {
+    const err = await parseError(res)
+    throw err
+  }
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = res.headers.get('Content-Disposition')?.match(/filename=(.+)/)?.[1] ?? 'orders.xlsx'
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
 // ---- 采购（R04，M：一订单一采购单、单配件、手选供应商）----
 
 export interface PurchaseView {

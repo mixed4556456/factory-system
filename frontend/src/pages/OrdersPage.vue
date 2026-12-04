@@ -1,18 +1,21 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import StatusBadge from '../components/StatusBadge.vue'
-import { ORDER_STATUS } from '../lib/status'
+import { ORDER_STATUS, timelineEventLabel } from '../lib/status'
 import {
   listCustomers,
   listParts,
   listOrders,
   createOrder,
   orderProfit,
+  orderTimeline,
+  exportOrders,
   me,
   Customer,
   Part,
   OrderView,
   ProfitView,
+  TimelineEvent,
   ApiClientError
 } from '../lib/api'
 
@@ -53,6 +56,48 @@ async function checkRole() {
   } catch {
     isAdmin.value = false
   }
+}
+
+// R16 时间线面板（登录即可）
+const timelinePanel = ref(false)
+const timelineLoading = ref(false)
+const timelineOrderNo = ref('')
+const timelineEvents = ref<TimelineEvent[]>([])
+
+async function showTimeline(orderId: string) {
+  timelinePanel.value = true
+  timelineLoading.value = true
+  timelineEvents.value = []
+  try {
+    const res = await orderTimeline(orderId)
+    timelineEvents.value = res.events
+    timelineOrderNo.value = res.orderNo
+  } catch (e) {
+    handleApiError(e)
+    timelinePanel.value = false
+  } finally {
+    timelineLoading.value = false
+  }
+}
+
+// R19 导出（仅 ADMIN，后端 403 兜底）
+const exporting = ref(false)
+
+async function doExport() {
+  exporting.value = true
+  errorMsg.value = ''
+  unknownResult.value = false
+  try {
+    await exportOrders(keyword.value)
+  } catch (e) {
+    handleApiError(e)
+  } finally {
+    exporting.value = false
+  }
+}
+
+function fmtTime(at: string): string {
+  return new Date(at).toLocaleString('zh-CN', { hour12: false })
 }
 
 const customers = ref<Customer[]>([])
@@ -167,7 +212,12 @@ onMounted(() => {
   <section>
     <div class="page-head">
       <h2>业务订单</h2>
-      <button @click="openForm">新建订单</button>
+      <div style="display: flex; gap: 8px">
+        <button v-if="isAdmin" @click="doExport" :disabled="exporting">
+          {{ exporting ? '导出中…' : '导出 xlsx' }}
+        </button>
+        <button @click="openForm">新建订单</button>
+      </div>
     </div>
 
     <div class="toolbar">
@@ -196,6 +246,7 @@ onMounted(() => {
           <th>金额</th>
           <th>交期</th>
           <th>状态</th>
+          <th>时间线</th>
           <th v-if="isAdmin">利润</th>
         </tr>
       </thead>
@@ -209,6 +260,7 @@ onMounted(() => {
           <td>¥{{ o.totalAmount }}</td>
           <td>{{ o.dueDate }}</td>
           <td><StatusBadge :value="o.status" :map="ORDER_STATUS" /></td>
+          <td><button class="link-btn" @click="showTimeline(o.id)">查看</button></td>
           <td v-if="isAdmin"><button class="link-btn" @click="showProfit(o.id)">查看</button></td>
         </tr>
       </tbody>
@@ -234,6 +286,35 @@ onMounted(() => {
           <button type="button" class="secondary" @click="profitPanel = false">关闭</button>
         </div>
       </template>
+    </div>
+
+    <!-- R16 时间线面板（登录即可，事件全部来自后端真实数据） -->
+    <div v-if="timelinePanel" class="order-form">
+      <h3>订单时间线 · {{ timelineOrderNo }}</h3>
+      <p v-if="timelineLoading" class="hint">加载中…</p>
+      <table v-else class="data-table">
+        <thead>
+          <tr>
+            <th>时间</th>
+            <th>事件</th>
+            <th>操作者</th>
+            <th>数量</th>
+            <th>备注</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(e, i) in timelineEvents" :key="i">
+            <td>{{ fmtTime(e.at) }}</td>
+            <td>{{ timelineEventLabel(e.event) }}</td>
+            <td>{{ e.actor }}</td>
+            <td>{{ e.quantity ?? '—' }}</td>
+            <td>{{ e.note ?? '' }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="form-actions">
+        <button type="button" class="secondary" @click="timelinePanel = false">关闭</button>
+      </div>
     </div>
 
     <div v-if="showForm" class="order-form">

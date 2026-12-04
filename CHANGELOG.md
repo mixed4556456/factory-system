@@ -2,6 +2,15 @@
 
 格式参考 Keep a Changelog；每个交付版本一节，含迁移提示。
 
+## [0.11.0] - 2026-12-04（R16 订单时间线 / R19 订单导出）
+
+### 新增
+
+- R16 订单时间线（A23 口径）：order/TimelineService + `GET /api/v1/orders/{id}/timeline`（登录即可）——事件全部来源于落库记录（订单/采购/到货/生产/质检/包装/发货），每条含操作者/时间/数量；ORDER_COMPLETED 由发货累计 ≥ 订单量推导（前端不可点亮流程，系统无通用 PATCH）；packaging_dispatched/shipping_triggered 无独立时间戳不作独立事件。
+- R19 订单导出（A26 口径）：order/OrderExportService（POI poi-ooxml 5.3.0 XSSF）+ `GET /api/v1/orders/export?keyword=&status=`（仅 ADMIN）——筛选/排序与列表一致，真实数据 xlsx（十列，不含成本口径）；现场角色 403。
+- 前端订单页：时间线列 + 面板（事件中文对照 lib/status.ts TIMELINE_EVENT_LABELS）；管理员"导出 xlsx"按钮（blob 下载）。
+- 测试：TimelineExportIntegrationTest 4 项，全量 69/69 通过（H2）；真实 PG 实测（0035 十一种事件升序齐全；导出合法 xlsx；prod_a 导出 403、时间线 200 可读）。
+
 ## [0.10.0] - 2026-12-04（R15 订单利润 + 登录页/会话体验修复）
 
 ### 新增
