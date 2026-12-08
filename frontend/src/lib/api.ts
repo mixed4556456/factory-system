@@ -735,3 +735,33 @@ export function createExceptionReport(body: {
     body: JSON.stringify(body)
   })
 }
+
+// ---------- R20 通知 ----------
+
+export interface NotificationView {
+  id: string
+  eventType: string
+  message: string
+  readFlag: boolean
+  createdAt: string
+}
+
+export function listNotifications(): Promise<{ notifications: NotificationView[]; unread: number }> {
+  return apiRequest('/notifications', { credentials: 'include' })
+}
+
+export function markNotificationRead(id: string): Promise<{ notification: NotificationView }> {
+  return apiRequest(`/notifications/${id}/read`, { method: 'POST', credentials: 'include' })
+}
+
+// ---------- R21 看板（仅 ADMIN） ----------
+
+export interface DashboardView {
+  orderStatusCounts: { status: string; count: number }[]
+  production: { taskCount: number; taskQuantity: number; feedbackTotal: number }
+  profit: { salesAmount: string; purchaseCost: string; productionCost: string; profit: string }
+}
+
+export function getDashboard(): Promise<DashboardView> {
+  return apiRequest('/dashboard', { credentials: 'include' })
+}

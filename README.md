@@ -108,3 +108,13 @@ F 加分项全部未选做。完整状态与证据：[docs/feature-status.md](do
 ## 限制、贡献与许可
 
 - 继承内容：Spring Boot 骨架由 start.spring.io 生成；其余代码、文档为本人（借助 AI 协作，方式见 AGENTS.md）完成。
+
+## 交付辅助脚本（R26）
+
+```bash
+# 合成初始化（对独立演示库执行迁移+种子；拒绝指向 factory_dev/factory_test）
+bash scripts/init-demo.sh factory_demo
+
+# 备份恢复核对（恢复到隔离库并逐表核对行数；拒绝指向真实库）
+bash scripts/restore-verify.sh backups/factory_dev_20261208.dump factory_restore
+```

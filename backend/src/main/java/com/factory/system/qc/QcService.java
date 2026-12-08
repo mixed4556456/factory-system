@@ -34,12 +34,16 @@ public class QcService {
     private final ProductionFeedbackRepository feedbacks;
     private final OrderRepository orders;
 
+    private final com.factory.system.notification.NotificationService notificationService;
+
     public QcService(QcRecordRepository qcRecords, ProductionTaskRepository tasks,
-                     ProductionFeedbackRepository feedbacks, OrderRepository orders) {
+                     ProductionFeedbackRepository feedbacks, OrderRepository orders,
+                     com.factory.system.notification.NotificationService notificationService) {
         this.qcRecords = qcRecords;
         this.tasks = tasks;
         this.feedbacks = feedbacks;
         this.orders = orders;
+        this.notificationService = notificationService;
     }
 
     public record DispatchRequest(UUID taskId, String note) {
@@ -186,6 +190,10 @@ public class QcService {
             order.setStatus("QC_DONE");
             orders.save(order);
         }
+        // R20：质检放行通知 ADMIN + LOGISTICS（与业务同事务；重放同键去重）
+        notificationService.emit("QC_PASS", "QC_PASS:" + qc.getId(),
+                "订单 " + (order != null ? order.getOrderNo() : qc.getTaskId())
+                        + " 质检已放行，放行量 " + qc.getReleasedQuantity());
         return toView(qc, task, order);
     }
 

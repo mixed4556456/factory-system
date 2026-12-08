@@ -67,9 +67,33 @@ async function run(confirmText: string, action: () => Promise<string>) {
     resultMsg.value = await action()
     await refresh()
   } catch (err) {
-    if (err instanceof ApiClientError && err.unknown) unknownResult.value = true
+    if (err instanceof ApiClientError && err.unknown) {
+      // R24（A31）：结果未知——保留草稿与原幂等键（key 重试语义在 action 内处理），不得报成功
+      unknownResult.value = true
+    }
     errorMsg.value = err instanceof ApiClientError ? err.message : '操作失败'
   }
+}
+
+// ---------- R24 弱网：幂等键与结果未知语义 ----------
+// 结果未知（网络中断）时保留同一幂等键供重试（同键重试 → 服务端重放或去重，不会重复扣减）；
+// 明确成功或明确业务失败（4xx）后换新键。
+const pendingPartKeys = ref<Record<string, string>>({})
+const pendingProductKey = ref('')
+
+function partKey(partId: string): string {
+  if (!pendingPartKeys.value[partId]) pendingPartKeys.value[partId] = newIdempotencyKey()
+  return pendingPartKeys.value[partId]
+}
+function releasePartKey(partId: string) {
+  delete pendingPartKeys.value[partId]
+}
+function productKey(): string {
+  if (!pendingProductKey.value) pendingProductKey.value = newIdempotencyKey()
+  return pendingProductKey.value
+}
+function releaseProductKey() {
+  pendingProductKey.value = ''
 }
 
 const doAdjustPart = (item: InventoryItem) => {
@@ -88,12 +112,20 @@ const doAdjustPart = (item: InventoryItem) => {
     return
   }
   return run(`确认调整配件「${item.displayName}」库存 ${delta > 0 ? '+' : ''}${delta}（原因：${reason}）？`, async () => {
-    const res = await adjustPartInventory(item.partId!, newIdempotencyKey(), delta, reason)
-    partDelta.value[item.partId!] = ''
-    partReason.value[item.partId!] = ''
-    return res.adjustment.replayed
-      ? '重复请求已重放，余量未变'
-      : `调整成功：${res.adjustment.beforeQuantity} → ${res.adjustment.afterQuantity}`
+    try {
+      const res = await adjustPartInventory(item.partId!, partKey(item.partId!), delta, reason)
+      releasePartKey(item.partId!) // 明确成功 → 键完成使命
+      partDelta.value[item.partId!] = ''
+      partReason.value[item.partId!] = ''
+      return res.adjustment.replayed
+        ? '重复请求已重放，余量未变'
+        : `调整成功：${res.adjustment.beforeQuantity} → ${res.adjustment.afterQuantity}`
+    } catch (err) {
+      // R24：结果未知保留同键（重试同键）；明确业务失败换新键
+      const unknown = err instanceof ApiClientError && err.unknown
+      if (!unknown) releasePartKey(item.partId!)
+      throw err
+    }
   })
 }
 
@@ -113,18 +145,25 @@ const doAdjustProduct = () => {
     return
   }
   return run(`确认调整成品「${prodName.value.trim()}」库存 ${delta > 0 ? '+' : ''}${delta}（原因：${reason}）？`, async () => {
-    const res = await adjustProductInventory(newIdempotencyKey(), {
-      productName: prodName.value.trim(),
-      spec: prodSpec.value.trim() || undefined,
-      source: prodSource.value.trim() || undefined,
-      delta,
-      reason
-    })
-    prodDelta.value = ''
-    prodReason.value = ''
-    return res.adjustment.replayed
-      ? '重复请求已重放，余量未变'
-      : `调整成功：${res.adjustment.beforeQuantity} → ${res.adjustment.afterQuantity}`
+    try {
+      const res = await adjustProductInventory(productKey(), {
+        productName: prodName.value.trim(),
+        spec: prodSpec.value.trim() || undefined,
+        source: prodSource.value.trim() || undefined,
+        delta,
+        reason
+      })
+      releaseProductKey() // 明确成功 → 键完成使命
+      prodDelta.value = ''
+      prodReason.value = ''
+      return res.adjustment.replayed
+        ? '重复请求已重放，余量未变'
+        : `调整成功：${res.adjustment.beforeQuantity} → ${res.adjustment.afterQuantity}`
+    } catch (err) {
+      const unknown = err instanceof ApiClientError && err.unknown
+      if (!unknown) releaseProductKey()
+      throw err
+    }
   })
 }
 
@@ -151,7 +190,7 @@ onMounted(async () => {
       <button :disabled="loading" @click="refresh">搜索</button>
     </div>
 
-    <p v-if="unknownResult" class="warn">请求结果未知（网络中断），请刷新页面核实后再操作。</p>
+    <p v-if="unknownResult" class="warn">请求结果未知（网络中断）。草稿与原幂等键已保留：请先刷新核实库存，再点原按钮重试（同键重试不会重复扣减）。</p>
     <p v-if="!user" class="warn">尚未登录：库存数据与操作需要登录后可见。</p>
     <p v-if="errorMsg" class="error">{{ errorMsg }}</p>
     <p v-if="resultMsg" class="ok">{{ resultMsg }}</p>

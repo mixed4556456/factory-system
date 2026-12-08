@@ -46,15 +46,19 @@ public class ShipService {
     private final ShipmentRecordRepository shipments;
     private final IdempotencyRequestRepository idempotency;
 
+    private final com.factory.system.notification.NotificationService notificationService;
+
     public ShipService(OrderRepository orders, ProductionTaskRepository tasks,
                        QcRecordRepository qcRecords, PackageRecordRepository packages,
-                       ShipmentRecordRepository shipments, IdempotencyRequestRepository idempotency) {
+                       ShipmentRecordRepository shipments, IdempotencyRequestRepository idempotency,
+                       com.factory.system.notification.NotificationService notificationService) {
         this.orders = orders;
         this.tasks = tasks;
         this.qcRecords = qcRecords;
         this.packages = packages;
         this.shipments = shipments;
         this.idempotency = idempotency;
+        this.notificationService = notificationService;
     }
 
     // ---------- 视图 ----------
@@ -251,6 +255,9 @@ public class ShipService {
 
         if (shipped + quantity >= order.getQuantity()) {
             order.setStatus("COMPLETED");
+            // R20：订单完成通知 ADMIN（与业务同事务；重放同键去重）
+            notificationService.emit("ORDER_COMPLETED", "ORDER_COMPLETED:" + order.getId(),
+                    "订单 " + order.getOrderNo() + " 发货足量，已完成");
         }
         return entity;
     }

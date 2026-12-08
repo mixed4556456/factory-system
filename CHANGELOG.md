@@ -2,6 +2,15 @@
 
 格式参考 Keep a Changelog；每个交付版本一节，含迁移提示。
 
+## [0.13.0] - 2026-12-08（R20 通知 / R21 看板 / R24 弱网 / R26-R27 交付收尾）
+
+- R20：三类关键事件（QC_PASS→ADMIN+LOGISTICS、ORDER_COMPLETED→ADMIN、EXCEPTION_REPORTED→ADMIN）与业务同事务落库；dedup_key+接收人唯一约束，事件重放不重复；GET /notifications（本人）+ 标记已读（越权 403）。
+- R21：GET /dashboard（仅 ADMIN）：订单状态计数（8 状态零填充全集）、生产进度（任务数/任务量/反馈累计）、利润汇总（口径同 R15）；空数据显 0、不造数。
+- R24：前端 NETWORK_UNKNOWN 结果未知语义（不报成功）；库存调整草稿+幂等键保留，同键重试（明确成功/明确失败后换新键）。
+- R26：scripts/init-demo.sh（合成初始化，拒绝 factory_dev/factory_test）；备份实测生成 backups/factory_dev_20261208.dump；scripts/restore-verify.sh（恢复核对，需隔离目标库——当前 factory 角色无 CREATEDB，恢复实测待具备权限环境执行）。
+- R27：docs/ai-collaboration.md（AI 协作说明，不预填通过）；状态表逐项有实现位置与证据。
+- 测试：H2 全量 86/86。
+
 ## [0.12.0] - 2026-12-08（R23 审计 / R22 异常上报）
 
 - R23：AuditFilter 统一记录所有写操作（requestId 生成、X-Request-Id 响应头、错误体复用同一 id；主体来自服务端会话；结果 SUCCESS/ERROR）；GET /audit-logs 仅 ADMIN 分页查询（actor/path 过滤）；审计无任何改删路由。

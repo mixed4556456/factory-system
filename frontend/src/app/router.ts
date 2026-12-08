@@ -13,6 +13,8 @@ export const router = createRouter({
     { path: '/logistics', name: 'logistics', component: () => import('../pages/LogisticsPage.vue') },
     { path: '/inventory', name: 'inventory', component: () => import('../pages/InventoryPage.vue') },
     { path: '/exceptions', name: 'exceptions', component: () => import('../pages/ExceptionsPage.vue') },
-    { path: '/audit', name: 'audit', component: () => import('../pages/AuditPage.vue') }
+    { path: '/audit', name: 'audit', component: () => import('../pages/AuditPage.vue') },
+    { path: '/notifications', name: 'notifications', component: () => import('../pages/NotificationsPage.vue') },
+    { path: '/dashboard', name: 'dashboard', component: () => import('../pages/DashboardPage.vue') }
   ]
 })

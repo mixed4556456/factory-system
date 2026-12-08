@@ -31,6 +31,7 @@ public class ExceptionReportService {
     private static final Set<String> SUPPORTED_TYPES = Set.of("PRODUCTION_TASK");
 
     private final ExceptionReportRepository reports;
+    private final com.factory.system.notification.NotificationService notificationService;
     private final EmployeeRepository employees;
     private final ProductionTaskRepository tasks;
     private final DepartmentRepository departments;
@@ -40,12 +41,14 @@ public class ExceptionReportService {
                                   EmployeeRepository employees,
                                   ProductionTaskRepository tasks,
                                   DepartmentRepository departments,
-                                  AdminUserRepository users) {
+                                  AdminUserRepository users,
+                                  com.factory.system.notification.NotificationService notificationService) {
         this.reports = reports;
         this.employees = employees;
         this.tasks = tasks;
         this.departments = departments;
         this.users = users;
+        this.notificationService = notificationService;
     }
 
     public record CreateRequest(String resourceType, UUID resourceId, String description) {
@@ -96,6 +99,9 @@ public class ExceptionReportService {
         e.setStatus("OPEN");
         e.setCreatedAt(OffsetDateTime.now());
         ExceptionReportEntity saved = reports.save(e);
+        // R20：异常上报通知 ADMIN（与业务同事务；重放同键去重）
+        notificationService.emit("EXCEPTION_REPORTED", "EXCEPTION_REPORTED:" + saved.getId(),
+                req.resourceType() + " 异常上报（" + actor.username() + "）：" + saved.getDescription());
         return Map.of("exceptionReport", toView(saved));
     }
 

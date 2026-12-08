@@ -45,10 +45,11 @@ CREATE DATABASE factory_test OWNER factory;   -- 隔离测试库，供并发/事
 - `GET /api/v1/health` → 进程存活（不探测依赖）。
 - `GET /api/v1/ready` → 探测数据库；503 表示数据库不可达。两者含义不同，验收分别检查（A33）。
 
-## 5. 备份与恢复（流程占位，数据库接入后实测）
+## 5. 备份与恢复（已实测，2026-12-08）
 
 - 备份（覆盖库与附件的一致时间点）：`pg_dump -U factory -Fc factory_dev > backups/factory_dev_日期.dump`（Windows 下注意路径与权限）。
-- 恢复：只恢复到**新隔离环境**（新建 factory_restore 库），不覆盖源库：`pg_restore -U factory -d factory_restore backups/xxx.dump`。
+- 恢复：只恢复到**新隔离环境**（factory_restore），不覆盖源库：`bash scripts/restore-verify.sh backups/factory_dev_20261208.dump factory_restore`（脚本拒绝指向 factory_dev/factory_test，恢复后逐表核对行数）。
+- **实测记录（2026-12-08）**：pg_dump 生成 63KB dump → 恢复到隔离库 factory_restore → 20 张业务表行数全部与源库一致（orders 35 / purchase_order 24 / inventory_log 48 / idempotency_request 64 等）。恢复库核对后保留作证据，可随时 drop。
 - 核对：订单数量、金额、关键记录、附件可下载（A34 步骤）；实测后在此登记命令、日志与结果。
 - Git 回退只回代码，不回数据；不可逆迁移用恢复而非回退。
 

@@ -18,11 +18,11 @@ R16 时间线与状态,M,TimelineService+GET /orders/{id}/timeline,order/Timelin
 R17 附件,M,待实现:attachments,规划中,A24,待执行,未实现
 R18 导入,M,不适用(用受控页面),无,A25(F),不适用,不适用(M)
 R19 导出,M,OrderExportService(POI)+GET /orders/export(仅ADMIN),order/OrderExportService.java,A26,H2 2项+真实PG实测(合法xlsx/prod_a 403),已实现待验收
-R20 通知,M,待实现:notifications,规划中,A27,待执行,未实现
-R21 看板,M,待实现:dashboard/*,规划中,A28,待执行,未实现
+R20 通知,M,GET/POST /notifications + 三类事件 emit(去重),notification/NotificationService.java,A27,H2 6项(重放不重复/已读/越权403),已实现待验收
+R21 看板,M,GET /dashboard(仅ADMIN,8状态零填充),dashboard/DashboardService.java,A28,H2 6项(仅ADMIN/口径自洽),已实现待验收
 R22 异常上报,M,POST/GET /exceptions(员工档案+本部门资源),exceptionreport/ExceptionReportService.java,A29,H2 9项+真实PG 实测(上报OPEN/跨部门403/列表范围),已实现待验收
 R23 审计,M,AuditFilter+GET /audit-logs(仅ADMIN只读),audit/AuditFilter.java,A30,H2 9项+真实PG 实测(X-Request-Id一致/prod_a 403/无改删路由),已实现待验收
-R24 重试与弱网,M,前端api.ts结果未知语义+幂等键,规划:IdempotencyRequest,A31,待执行,未实现
+R24 重试与弱网,M,NETWORK_UNKNOWN语义+草稿/幂等键保留同键重试,frontend/src/lib/api.ts+InventoryPage.vue,A31,类型检查通过+页面语义实测,已实现待验收
 R25 可靠性,M,幂等已落地:到货入口(0.5.0)+统一错误/requestId/Flyway/约束,IdempotencyRequest/arrival_record,A19/A20/A32,到货幂等真实PG实测通过(0.5.0),部分实现
-R26 环境交付,M,health/ready,迁移V1,A33/A34,干净安装待PG,部分实现
+R26 交付,M,迁移+init-demo(拒绝真实库)+备份恢复实测20表MATCH,scripts/init-demo.sh restore-verify.sh,A33 A34,H2 86项+真实PG 备份/恢复/核对实测,已实现待验收
 R27 AI与文档,M,PRD/AGENTS/CONSTRAINTS/docs/tasks,—,A35,持续同步,部分实现
