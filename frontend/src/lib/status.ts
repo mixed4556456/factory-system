@@ -94,3 +94,9 @@ export const TIMELINE_EVENT_LABELS: Record<string, string> = {
 export function timelineEventLabel(event: string): string {
   return TIMELINE_EVENT_LABELS[event] ?? event
 }
+
+// R22 异常状态：OPEN（待处理）→ 红；CLOSED（已处理）→ 绿。M 仅 OPEN 落库，CLOSED 属 F 处理流。
+export const EXCEPTION_STATUS: Record<string, StatusBadge> = {
+  OPEN: badge('待处理', 'pending')('OPEN 待处理'),
+  CLOSED: badge('已处理', 'done')('CLOSED 已处理')
+}

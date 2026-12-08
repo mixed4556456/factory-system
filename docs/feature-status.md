@@ -1,6 +1,6 @@
 # 功能状态表
 
-更新时间：2026-12-04 ｜ 版本：0.11.0（R16 时间线 / R19 导出）  
+更新时间：2026-12-08 ｜ 版本：0.12.0（R23 审计 / R22 异常上报）（R16 时间线 / R19 导出）  
 状态取值：已验收 / 已实现待验收 / 部分实现 / 未实现 / 不适用（须有依据）。M 逐项必填；F 先写是否选做。**未执行验收不写通过。**
 
 ## M 必做（R01–R27）
@@ -28,8 +28,8 @@
 | R19 导出     | 已实现待验收     | OrderExportService（POI XSSF）：GET /orders/export?keyword=&status=（仅 ADMIN）——与列表同筛选/排序，真实数据 xlsx（展示号/客户/产品/数量/单价/金额/交期/状态/规格/备注），列不含成本口径 | H2 集成 2 项；真实 PG 2026-12-04 实测（admin 200 合法 xlsx；prod_a 403；未登录 401） | 多格式/附件导出属 F |
 | R20 通知     | 未实现           | —                                                                                                 | —                                                                                  | 事件集合待 PRD 定稿                        |
 | R21 看板     | 未实现           | —                                                                                                 | —                                                                                  | —                                   |
-| R22 异常上报   | 未实现           | —                                                                                                 | —                                                                                  | —                                   |
-| R23 审计     | 未实现           | —                                                                                                 | —                                                                                  | —                                   |
+| R22 异常上报   | 已实现（M 范围）      | POST/GET /exceptions（员工档案+本部门资源校验；只读引用不改业务数量）                                                          | exceptionreport/ExceptionReportService                                                | H2 9 项；真实 PG 实测（上报/跨部门403/列表范围）              |
+| R23 审计     | 已实现（M 范围）      | AuditFilter 统一记录写操作（requestId/主体/资源/结果）；GET /audit-logs 仅 ADMIN；无改删入口                                              | audit/AuditFilter + AuditController                                                   | H2 9 项；真实 PG 实测（X-Request-Id 一致/prod_a 403）          |
 | R24 重试与弱网  | 未实现           | api.ts 已定义"结果未知"语义与幂等键 Header                                                                     | —                                                                                  | —                                   |
 | R25 可靠性    | 部分实现（幂等已落地）    | 统一错误/requestId、Flyway+validate、**幂等（actor+operation+key+输入摘要，到货入口实测）**、行锁累计守卫                  | 0.5.0：到货幂等真实 PG 实测通过；库存并发专项（A18-A20）待做                          | 幂等过期策略随 F 弱网队列设计 |
 | R26 环境交付   | 部分实现（基建）      | README/迁移/锁文件；PG 18.6 已实测（operations.md 第2节）                                                      | Flyway V1/V2 真库生效 2026-11-05                                                       | 备份恢复流程未实测                           |

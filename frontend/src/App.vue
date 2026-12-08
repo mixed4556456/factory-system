@@ -56,6 +56,8 @@ async function onLogout() {
         <RouterLink to="/qc">质检</RouterLink>
         <RouterLink to="/logistics">物流</RouterLink>
         <RouterLink to="/inventory">库存</RouterLink>
+        <RouterLink to="/exceptions">异常</RouterLink>
+        <RouterLink to="/audit">审计</RouterLink>
         <template v-if="checked && user">
           <span class="user-chip">{{ user.username }}（{{ roleLabel(user.role) }}）</span>
           <button class="link-btn" @click="onLogout">登出</button>

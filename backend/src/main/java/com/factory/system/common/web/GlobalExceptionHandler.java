@@ -20,6 +20,8 @@ import jakarta.servlet.http.HttpServletRequest;
  * 规则（docs/api-contract.md）：
  * - 不向客户端返回 SQL、堆栈、文件绝对路径或内部令牌；
  * - 服务端日志保留 requestId 与受控诊断上下文，用于定位问题。
+ * - R23：写请求的 requestId 由 AuditFilter 生成并放入请求属性，错误响应复用同一 id，
+ *   保证错误体、X-Request-Id 响应头与审计记录三方一致。
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -27,11 +29,12 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex) {
-        String requestId = UUID.randomUUID().toString();
-        String detail = ex.getBindingResult().getFieldErrors().isEmpty() ? "请求参数不合法"
-                : ex.getBindingResult().getFieldErrors().get(0).getDefaultMessage();
-        return build(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", detail, requestId);
+    public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex,
+            HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED",
+                ex.getBindingResult().getFieldErrors().isEmpty() ? "请求参数不合法"
+                        : ex.getBindingResult().getFieldErrors().get(0).getDefaultMessage(),
+                requestId(request));
     }
 
     /**
@@ -39,23 +42,27 @@ public class GlobalExceptionHandler {
      * 直接访问后端根路径 / 也属此列——后端只提供 /api/v1/** 接口，页面由前端(5173)提供。
      */
     @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<Map<String, Object>> handleNotFound(NoResourceFoundException ex) {
-        String requestId = UUID.randomUUID().toString();
-        return build(HttpStatus.NOT_FOUND, "NOT_FOUND", "请求的资源不存在", requestId);
+    public ResponseEntity<Map<String, Object>> handleNotFound(NoResourceFoundException ex,
+            HttpServletRequest request) {
+        return build(HttpStatus.NOT_FOUND, "NOT_FOUND", "请求的资源不存在", requestId(request));
     }
 
     @ExceptionHandler(ApiException.class)
-    public ResponseEntity<Map<String, Object>> handleApi(ApiException ex) {
-        String requestId = UUID.randomUUID().toString();
-        return build(ex.getStatus(), ex.getCode(), ex.getMessage(), requestId);
+    public ResponseEntity<Map<String, Object>> handleApi(ApiException ex, HttpServletRequest request) {
+        return build(ex.getStatus(), ex.getCode(), ex.getMessage(), requestId(request));
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleUnexpected(Exception ex, HttpServletRequest request) {
-        String requestId = UUID.randomUUID().toString();
+        String requestId = requestId(request);
         log.error("requestId={} method={} path={} unexpected error",
                 requestId, request.getMethod(), request.getRequestURI(), ex);
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL", "服务器内部错误，请稍后重试", requestId);
+    }
+
+    private String requestId(HttpServletRequest request) {
+        Object attr = request == null ? null : request.getAttribute("auditRequestId");
+        return attr instanceof UUID id ? id.toString() : UUID.randomUUID().toString();
     }
 
     private ResponseEntity<Map<String, Object>> build(HttpStatus status, String code, String message,

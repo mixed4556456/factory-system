@@ -684,3 +684,54 @@ export function adjustProductInventory(idempotencyKey: string, body: {
     body: JSON.stringify(body)
   })
 }
+
+// ---------- R23 审计（仅 ADMIN） ----------
+
+export interface AuditLogView {
+  id: string
+  requestId: string
+  actorUsername: string
+  actorRole: string
+  method: string
+  path: string
+  statusCode: number
+  result: string
+  at: string
+}
+
+export function listAuditLogs(params: { actor?: string; path?: string; page?: number }): Promise<{ logs: AuditLogView[]; totalElements: number; page: number }> {
+  const q = new URLSearchParams()
+  if (params.actor?.trim()) q.set('actor', params.actor.trim())
+  if (params.path?.trim()) q.set('path', params.path.trim())
+  if (params.page) q.set('page', String(params.page))
+  return apiRequest(`/audit-logs?${q.toString()}`, { credentials: 'include' })
+}
+
+// ---------- R22 异常上报 ----------
+
+export interface ExceptionReportView {
+  id: string
+  reportedByUsername: string
+  departmentName: string
+  resourceType: string
+  resourceId: string
+  description: string
+  status: string
+  createdAt: string
+}
+
+export function listExceptions(): Promise<{ exceptionReports: ExceptionReportView[] }> {
+  return apiRequest('/exceptions', { credentials: 'include' })
+}
+
+export function createExceptionReport(body: {
+  resourceType: string
+  resourceId: string
+  description: string
+}): Promise<{ exceptionReport: ExceptionReportView }> {
+  return apiRequest('/exceptions', {
+    method: 'POST',
+    credentials: 'include',
+    body: JSON.stringify(body)
+  })
+}

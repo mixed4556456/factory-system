@@ -173,3 +173,18 @@
 ```json
 {"error":{"code":"VALIDATION_FAILED","message":"数量必须为正整数"},"requestId":"3f9c..."}
 ```
+
+## 接口卡：审计查询（R23，M；已实现 0.12.0）
+
+- 路由：`GET /api/v1/audit-logs?actor=&path=&page=&size=`（仅 ADMIN）。
+- 成功响应：`200 {"logs":[{"id","requestId","actorUsername","actorRole","method","path","statusCode","result","at"}],"page","size","totalElements","totalPages"}`，按时间倒序分页。
+- 口径：AuditFilter 统一记录写方法（POST/PUT/DELETE/PATCH）；requestId 过滤器生成，写入 X-Request-Id 响应头，错误响应体复用同一 id；result=SUCCESS（<400）/ERROR；审计写失败仅告警不阻塞业务；无 PATCH/DELETE 路由（改删不存在）。
+- 错误码：非 ADMIN `403 FORBIDDEN`；未登录 `401 UNAUTHORIZED`。关联验收：A30。
+
+## 接口卡：异常上报（R22，M；已实现 0.12.0）
+
+- 路由：`POST /api/v1/exceptions`（登录即可，服务端校验员工档案与资源部门归属）；`GET /api/v1/exceptions`（现场看本部门、ADMIN 看全部）。
+- 请求体：`{"resourceType":"PRODUCTION_TASK","resourceId":"<uuid>","description":"≤500字"}`。
+- 成功响应：`200 {"exceptionReport":{"id","reportedByUsername","departmentName","resourceType","resourceId","description","status","createdAt"}}`；status=OPEN（M；CLOSED 处理流属 F）。
+- 口径：异常只读引用资源，不携带、不修改任何业务数量；上报者须有员工档案且资源属于本部门。
+- 错误码：类型不支持/缺员工档案/校验失败 `400`；跨部门 `403 CROSS_DEPARTMENT_RESOURCE`；资源不存在 `404`；未登录 `401`。关联验收：A29。
