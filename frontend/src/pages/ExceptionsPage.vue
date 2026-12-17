@@ -95,7 +95,7 @@ onMounted(async () => {
     <p class="ok" v-if="resultMsg">{{ resultMsg }}</p>
 
     <h3>上报记录（{{ isAdmin ? '全部部门' : '本部门' }}）</h3>
-    <table v-if="reports.length">
+    <table v-if="reports.length" class="data-table">
       <thead>
         <tr>
           <th>上报人</th>

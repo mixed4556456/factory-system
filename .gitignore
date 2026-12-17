@@ -12,6 +12,10 @@ postgres-data/
 uploads/
 backups/
 
+# 临时工作文件
+.traceability-formatted.ref/
+.workbuddy/
+
 # IDE 与系统
 .idea/
 .vscode/

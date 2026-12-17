@@ -1,4 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { user, checked, refreshUser } from './session'
+import { canAccess } from '../lib/access'
 
 // 路由保护只是交互辅助；真正的权限由后端校验（见 docs/permissions.md）
 export const router = createRouter({
@@ -17,4 +19,18 @@ export const router = createRouter({
     { path: '/notifications', name: 'notifications', component: () => import('../pages/NotificationsPage.vue') },
     { path: '/dashboard', name: 'dashboard', component: () => import('../pages/DashboardPage.vue') }
   ]
+})
+
+// 越权路由重定向（与菜单渲染同一份映射，见 lib/access.ts）：
+// 未登录 → 登录页；已登录但角色无该菜单 → 回总览。服务端 403 仍是最后兜底。
+router.beforeEach(async (to) => {
+  if (!checked.value) await refreshUser()
+  const role = user.value?.role
+  if (!role) {
+    return to.path === '/login' ? true : { path: '/login' }
+  }
+  // 已登录用户访问登录页 → 直接回总览
+  if (to.path === '/login') return { path: '/' }
+  if (!canAccess(role, to.path)) return { path: '/' }
+  return true
 })

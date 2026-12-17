@@ -28,6 +28,11 @@ const productItems = ref<InventoryItem[]>([])
 const logs = ref<InventoryLog[]>([])
 
 const isAdmin = computed(() => user.value?.role === 'ADMIN')
+// 分区可见性（体验层；接口读权限=登录即可，写权限仍由服务端 ADMIN 校验）
+const role = computed(() => user.value?.role ?? null)
+const showParts = computed(() => role.value === 'ADMIN' || role.value === 'PURCHASING')
+const showProducts = computed(() => role.value === 'ADMIN' || role.value === 'LOGISTICS')
+const showLogs = computed(() => role.value !== null)
 
 // 配件调整表单（按 partId 存草稿）
 const partDelta = ref<Record<string, string>>({})
@@ -195,8 +200,9 @@ onMounted(async () => {
     <p v-if="errorMsg" class="error">{{ errorMsg }}</p>
     <p v-if="resultMsg" class="ok">{{ resultMsg }}</p>
 
-    <h3>配件库存</h3>
-    <table class="table">
+    <template v-if="showParts">
+      <h3>配件库存</h3>
+    <table class="data-table">
       <thead>
         <tr>
           <th>名称</th>
@@ -220,9 +226,11 @@ onMounted(async () => {
         </tr>
       </tbody>
     </table>
+    </template>
 
-    <h3>成品库存</h3>
-    <table class="table" v-if="productItems.length">
+    <template v-if="showProducts">
+      <h3>成品库存</h3>
+    <table v-if="productItems.length" class="data-table">
       <thead>
         <tr>
           <th>名称</th>
@@ -241,6 +249,7 @@ onMounted(async () => {
       </tbody>
     </table>
     <p v-else class="muted">暂无成品库存身份（首次调整时自动建账）。</p>
+    </template>
 
     <template v-if="isAdmin">
       <h3>成品调整</h3>
@@ -254,8 +263,9 @@ onMounted(async () => {
       </div>
     </template>
 
-    <h3>库存流水</h3>
-    <table class="table" v-if="logs.length">
+    <template v-if="showLogs">
+      <h3>库存流水</h3>
+    <table v-if="logs.length" class="data-table">
       <thead>
         <tr>
           <th>类别</th>
@@ -278,5 +288,6 @@ onMounted(async () => {
       </tbody>
     </table>
     <p v-else class="muted">暂无流水。</p>
+    </template>
   </section>
 </template>

@@ -63,7 +63,7 @@ onMounted(async () => {
 
     <p class="error" v-if="errorMsg">{{ errorMsg }}</p>
 
-    <table v-if="isAdmin && logs.length">
+    <table v-if="isAdmin && logs.length" class="data-table">
       <thead>
         <tr>
           <th>时间</th>

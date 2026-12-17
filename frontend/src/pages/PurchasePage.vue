@@ -229,8 +229,12 @@ onMounted(() => {
     </table>
     <p class="hint" v-if="purchases.length">共 {{ totalElements }} 条</p>
 
-    <div v-if="arrivalTarget" class="order-form">
+    <div v-if="arrivalTarget" class="modal-overlay" @click.self="arrivalTarget = null">
+      <div class="modal-card">
+        <div class="modal-head">
       <h3>登记到货（{{ arrivalTarget.purchaseNo }}，采购 {{ arrivalTarget.quantity }} 件）</h3>
+          <button type="button" class="modal-close" @click="arrivalTarget = null">×</button>
+        </div>
       <p class="hint">网络异常时请勿重复提交新请求——直接重试，系统会复用同一次业务意图（幂等）。</p>
       <form @submit.prevent="submitArrival">
         <label>
@@ -246,12 +250,17 @@ onMounted(() => {
           <button type="button" class="secondary" @click="arrivalTarget = null">取消</button>
         </div>
       </form>
+          </div>
     </div>
 
     <p v-if="arrivalResultMsg" class="hint" role="status">{{ arrivalResultMsg }}</p>
 
-    <div v-if="showForm" class="order-form">
+    <div v-if="showForm" class="modal-overlay" @click.self="showForm = false">
+      <div class="modal-card">
+        <div class="modal-head">
       <h3>新建采购（每张订单仅一张采购单）</h3>
+          <button type="button" class="modal-close" @click="showForm = false">×</button>
+        </div>
       <p class="hint" v-if="!orders.length">暂无可选订单：每张订单只能对应一张采购单，已有采购单的订单不再显示。</p>
       <form @submit.prevent="submitPurchase">
         <label>
@@ -288,6 +297,7 @@ onMounted(() => {
           <button type="button" class="secondary" @click="showForm = false">取消</button>
         </div>
       </form>
+          </div>
     </div>
   </section>
 </template>

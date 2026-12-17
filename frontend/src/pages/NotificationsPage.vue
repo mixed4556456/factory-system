@@ -59,7 +59,7 @@ onMounted(async () => {
     <p class="hint" v-else>未读 {{ unread }} 条（仅本人通知）。</p>
     <p class="error" v-if="errorMsg">{{ errorMsg }}</p>
 
-    <table v-if="items.length">
+    <table v-if="items.length" class="data-table">
       <thead>
         <tr>
           <th>事件</th>

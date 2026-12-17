@@ -29,6 +29,28 @@ const errorMsg = ref('')
 const unknownResult = ref(false)
 const isAdmin = ref(false)
 
+// 主列表分页（10/20/50 切换）
+const page = ref(0)
+const pageSize = ref(20)
+const totalPages = ref(0)
+const pageSizes = [10, 20, 50]
+
+function goPage(p: number) {
+  if (p < 0 || (totalPages.value > 0 && p >= totalPages.value)) return
+  page.value = p
+  refresh()
+}
+
+function changeSize() {
+  page.value = 0
+  refresh()
+}
+
+function searchNow() {
+  page.value = 0
+  refresh()
+}
+
 // 利润面板（仅 ADMIN）
 const profitPanel = ref(false)
 const profitLoading = ref(false)
@@ -117,9 +139,10 @@ async function refresh() {
   errorMsg.value = ''
   unknownResult.value = false
   try {
-    const res = await listOrders(keyword.value)
+    const res = await listOrders(keyword.value, page.value, pageSize.value)
     orders.value = res.orders
     totalElements.value = res.totalElements
+    totalPages.value = Math.max(1, Math.ceil(res.totalElements / pageSize.value))
   } catch (e) {
     handleApiError(e)
   } finally {
@@ -225,9 +248,9 @@ onMounted(() => {
         v-model="keyword"
         type="search"
         placeholder="按展示号检索（SO-20261105-0001）"
-        @keyup.enter="refresh"
+        @keyup.enter="searchNow"
       />
-      <button @click="refresh">查询</button>
+      <button @click="searchNow">查询</button>
     </div>
 
     <p v-if="errorMsg" class="error" :class="{ unknown: unknownResult }" role="alert">{{ errorMsg }}</p>
@@ -265,60 +288,85 @@ onMounted(() => {
         </tr>
       </tbody>
     </table>
-    <p class="hint" v-if="orders.length">共 {{ totalElements }} 条</p>
-
-    <!-- R15 利润面板（仅 ADMIN，服务端兜底 403） -->
-    <div v-if="profitPanel" class="order-form">
-      <h3>订单利润（销售额 − 采购成本 − 生产成本）</h3>
-      <p v-if="profitLoading" class="hint">计算中…</p>
-      <template v-else-if="profitData">
-        <table class="data-table">
-          <tbody>
-            <tr><th>展示号</th><td>{{ profitData.orderNo }}</td></tr>
-            <tr><th>销售额</th><td>¥{{ profitData.salesAmount }}</td></tr>
-            <tr><th>采购成本</th><td>¥{{ profitData.purchaseCost }}</td></tr>
-            <tr><th>生产成本</th><td>¥{{ profitData.productionCost }}</td></tr>
-            <tr><th>利润</th><td>¥{{ profitData.profit }}</td></tr>
-            <tr><th>毛利率</th><td>{{ (Number(profitData.marginRate) * 100).toFixed(2) }}%</td></tr>
-          </tbody>
-        </table>
-        <div class="form-actions">
-          <button type="button" class="secondary" @click="profitPanel = false">关闭</button>
-        </div>
-      </template>
+    <p class="hint" v-if="orders.length">共 {{ totalElements }} 条 · 第 {{ page + 1 }} / {{ totalPages }} 页</p>
+    <div class="pager" v-if="orders.length">
+      <label>
+        每页
+        <select v-model.number="pageSize" @change="changeSize">
+          <option v-for="s in pageSizes" :key="s" :value="s">{{ s }}</option>
+        </select>
+        条
+      </label>
+      <button class="secondary" :disabled="page === 0" @click="goPage(page - 1)">上一页</button>
+      <button class="secondary" :disabled="page + 1 >= totalPages" @click="goPage(page + 1)">下一页</button>
     </div>
 
-    <!-- R16 时间线面板（登录即可，事件全部来自后端真实数据） -->
-    <div v-if="timelinePanel" class="order-form">
-      <h3>订单时间线 · {{ timelineOrderNo }}</h3>
-      <p v-if="timelineLoading" class="hint">加载中…</p>
-      <table v-else class="data-table">
-        <thead>
-          <tr>
-            <th>时间</th>
-            <th>事件</th>
-            <th>操作者</th>
-            <th>数量</th>
-            <th>备注</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="(e, i) in timelineEvents" :key="i">
-            <td>{{ fmtTime(e.at) }}</td>
-            <td>{{ timelineEventLabel(e.event) }}</td>
-            <td>{{ e.actor }}</td>
-            <td>{{ e.quantity ?? '—' }}</td>
-            <td>{{ e.note ?? '' }}</td>
-          </tr>
-        </tbody>
-      </table>
-      <div class="form-actions">
-        <button type="button" class="secondary" @click="timelinePanel = false">关闭</button>
+    <!-- R15 利润弹窗（仅 ADMIN，服务端兜底 403） -->
+    <div v-if="profitPanel" class="modal-overlay" @click.self="profitPanel = false" @keydown.esc="profitPanel = false">
+      <div class="modal-card" role="dialog" aria-modal="true">
+        <div class="modal-head">
+          <h3>订单利润（销售额 − 采购成本 − 生产成本）</h3>
+          <button type="button" class="modal-close" @click="profitPanel = false">×</button>
+        </div>
+        <p v-if="profitLoading" class="hint">计算中…</p>
+        <template v-else-if="profitData">
+          <table class="data-table">
+            <tbody>
+              <tr><th>展示号</th><td>{{ profitData.orderNo }}</td></tr>
+              <tr><th>销售额</th><td>¥{{ profitData.salesAmount }}</td></tr>
+              <tr><th>采购成本</th><td>¥{{ profitData.purchaseCost }}</td></tr>
+              <tr><th>生产成本</th><td>¥{{ profitData.productionCost }}</td></tr>
+              <tr><th>利润</th><td>¥{{ profitData.profit }}</td></tr>
+              <tr><th>毛利率</th><td>{{ (Number(profitData.marginRate) * 100).toFixed(2) }}%</td></tr>
+            </tbody>
+          </table>
+          <div class="form-actions">
+            <button type="button" class="secondary" @click="profitPanel = false">关闭</button>
+          </div>
+        </template>
       </div>
     </div>
 
-    <div v-if="showForm" class="order-form">
+    <!-- R16 时间线弹窗（登录即可，事件全部来自后端真实数据） -->
+    <div v-if="timelinePanel" class="modal-overlay" @click.self="timelinePanel = false" @keydown.esc="timelinePanel = false">
+      <div class="modal-card" role="dialog" aria-modal="true">
+        <div class="modal-head">
+          <h3>订单时间线 · {{ timelineOrderNo }}</h3>
+          <button type="button" class="modal-close" @click="timelinePanel = false">×</button>
+        </div>
+        <p v-if="timelineLoading" class="hint">加载中…</p>
+        <table v-else class="data-table">
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th>事件</th>
+              <th>操作者</th>
+              <th>数量</th>
+              <th>备注</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(e, i) in timelineEvents" :key="i">
+              <td>{{ fmtTime(e.at) }}</td>
+              <td>{{ timelineEventLabel(e.event) }}</td>
+              <td>{{ e.actor }}</td>
+              <td>{{ e.quantity ?? '—' }}</td>
+              <td>{{ e.note ?? '' }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="form-actions">
+          <button type="button" class="secondary" @click="timelinePanel = false">关闭</button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="showForm" class="modal-overlay" @click.self="showForm = false">
+      <div class="modal-card">
+        <div class="modal-head">
       <h3>新建订单</h3>
+          <button type="button" class="modal-close" @click="showForm = false">×</button>
+        </div>
       <form @submit.prevent="submitOrder">
         <label>
           客户
@@ -355,6 +403,7 @@ onMounted(() => {
           <button type="button" class="secondary" @click="showForm = false">取消</button>
         </div>
       </form>
+          </div>
     </div>
   </section>
 </template>

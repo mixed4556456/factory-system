@@ -191,10 +191,26 @@ async function togglePrice(t: ProductionTask) {
   try {
     await setPriceVisibility(t.id, !t.priceVisible)
     resultMsg.value = `任务 ${t.taskNo} 单价开关已${t.priceVisible ? '关闭' : '开启'}`
+    if (!t.priceVisible) showPriceToast(t.taskNo)
     await refresh()
   } catch (e) {
     handleApiError(e)
   }
+}
+
+// R08 角落提醒：开启单价后固定在右下角提示，避免忘记关闭
+const priceToast = ref('')
+let priceToastTimer: ReturnType<typeof setTimeout> | undefined
+
+function showPriceToast(taskNo: string) {
+  priceToast.value = `任务 ${taskNo} 的单价已对生产部门可见，请记得在核对后关闭开关。`
+  if (priceToastTimer) clearTimeout(priceToastTimer)
+  priceToastTimer = setTimeout(() => (priceToast.value = ''), 12000)
+}
+
+function dismissPriceToast() {
+  priceToast.value = ''
+  if (priceToastTimer) clearTimeout(priceToastTimer)
 }
 
 function remaining(t: ProductionTask): number {
@@ -209,6 +225,11 @@ onMounted(async () => {
     user.value = null
   }
   await refresh()
+  // 进页时若已有任务单价处于开启状态，持久提醒（不自动消失）
+  const onCount = tasks.value.filter(t => t.priceVisible).length
+  if (onCount > 0 && isAdmin.value) {
+    priceToast.value = `当前有 ${onCount} 个任务的单价处于开启状态，生产部门可见。`
+  }
 })
 </script>
 
@@ -268,29 +289,40 @@ onMounted(async () => {
       </tbody>
     </table>
 
-    <div v-if="feedbackTarget" class="order-form">
-      <h3>生产反馈（{{ feedbackTarget.taskNo }}，任务 {{ feedbackTarget.quantity }} 件，剩余可反馈 {{ remaining(feedbackTarget) }} 件）</h3>
-      <p class="hint">一次反馈表示本次工艺完成量；累计不能超过任务量，超出将被服务端拒绝。</p>
-      <form @submit.prevent="submitFeedback">
-        <label>
-          本次完成数量（正整数）
-          <input v-model="feedbackQuantity" type="number" min="1" :max="remaining(feedbackTarget)" step="1" />
-        </label>
-        <label>
-          备注（可选）
-          <input v-model="feedbackNote" type="text" maxlength="255" />
-        </label>
-        <div class="form-actions">
-          <button type="submit" :disabled="feedbackSubmitting">{{ feedbackSubmitting ? '提交中…' : '提交反馈' }}</button>
-          <button type="button" class="secondary" @click="feedbackTarget = null">取消</button>
+    <!-- 生产反馈弹窗（居中显示，替代长表格下方面板） -->
+    <div v-if="feedbackTarget" class="modal-overlay" @click.self="feedbackTarget = null">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>生产反馈（{{ feedbackTarget.taskNo }}，任务 {{ feedbackTarget.quantity }} 件，剩余可反馈 {{ remaining(feedbackTarget) }} 件）</h3>
+          <button type="button" class="modal-close" @click="feedbackTarget = null">×</button>
         </div>
-      </form>
+        <p class="hint">一次反馈表示本次工艺完成量；累计不能超过任务量，超出将被服务端拒绝。</p>
+        <form @submit.prevent="submitFeedback">
+          <label>
+            本次完成数量（正整数）
+            <input v-model="feedbackQuantity" type="number" min="1" :max="remaining(feedbackTarget)" step="1" />
+          </label>
+          <label>
+            备注（可选）
+            <input v-model="feedbackNote" type="text" maxlength="255" />
+          </label>
+          <div class="form-actions">
+            <button type="submit" :disabled="feedbackSubmitting">{{ feedbackSubmitting ? '提交中…' : '提交反馈' }}</button>
+            <button type="button" class="secondary" @click="feedbackTarget = null">取消</button>
+          </div>
+        </form>
+      </div>
     </div>
 
-    <div v-if="showForm" class="order-form">
-      <h3>下发生产任务（每张订单仅一个任务，前提：采购全部到货）</h3>
-      <p class="hint" v-if="!orders.length">暂无可下发订单：需采购全部到货（ARRIVED）且尚无生产任务。</p>
-      <form @submit.prevent="submitDispatch">
+    <!-- 下发任务弹窗（居中显示） -->
+    <div v-if="showForm" class="modal-overlay" @click.self="showForm = false">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>下发生产任务（每张订单仅一个任务，前提：采购全部到货）</h3>
+          <button type="button" class="modal-close" @click="showForm = false">×</button>
+        </div>
+        <p class="hint" v-if="!orders.length">暂无可下发订单：需采购全部到货（ARRIVED）且尚无生产任务。</p>
+        <form @submit.prevent="submitDispatch">
         <label>
           订单
           <select v-model="formOrderId">
@@ -338,7 +370,16 @@ onMounted(async () => {
           <button type="submit" :disabled="submitting">{{ submitting ? '提交中…' : '下发' }}</button>
           <button type="button" class="secondary" @click="showForm = false">取消</button>
         </div>
-      </form>
+        </form>
+      </div>
     </div>
+
+    <!-- 单价开启提醒（右下角 toast） -->
+    <transition name="toast">
+      <div v-if="priceToast" class="corner-toast" role="alert">
+        <span>{{ priceToast }}</span>
+        <button type="button" class="toast-close" @click="dismissPriceToast">×关闭</button>
+      </div>
+    </transition>
   </section>
 </template>

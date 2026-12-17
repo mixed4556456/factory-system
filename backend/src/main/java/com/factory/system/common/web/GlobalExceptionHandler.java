@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -45,6 +46,14 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleNotFound(NoResourceFoundException ex,
             HttpServletRequest request) {
         return build(HttpStatus.NOT_FOUND, "NOT_FOUND", "请求的资源不存在", requestId(request));
+    }
+
+    /** 请求体无法反序列化（如 resourceId 填了非 UUID 字符串）返回 400，而不是落进 500 兜底。 */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, Object>> handleUnreadable(HttpMessageNotReadableException ex,
+            HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, "INVALID_REQUEST_BODY",
+                "请求体格式不正确（请检查 ID 是否为合法 UUID、数值类型是否正确）", requestId(request));
     }
 
     @ExceptionHandler(ApiException.class)

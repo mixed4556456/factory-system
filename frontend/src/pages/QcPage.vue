@@ -209,8 +209,12 @@ onMounted(async () => {
       </tbody>
     </table>
 
-    <div v-if="inspectTarget" class="order-form">
+    <div v-if="inspectTarget" class="modal-overlay" @click.self="inspectTarget = null">
+      <div class="modal-card">
+        <div class="modal-head">
       <h3>录入检验（{{ inspectTarget.taskNo }}，有效产量 {{ inspectTarget.producedQuantity }} 件）</h3>
+          <button type="button" class="modal-close" @click="inspectTarget = null">×</button>
+        </div>
       <p class="hint">M 阶段仅支持全合格录入；保存后仍需管理员 PASS 才放行（保存 ≠ 放行）。</p>
       <form @submit.prevent="submitInspect">
         <label>
@@ -230,10 +234,15 @@ onMounted(async () => {
           <button type="button" class="secondary" @click="inspectTarget = null">取消</button>
         </div>
       </form>
+          </div>
     </div>
 
-    <div v-if="showDispatch" class="order-form">
+    <div v-if="showDispatch" class="modal-overlay" @click.self="showDispatch = false">
+      <div class="modal-card">
+        <div class="modal-head">
       <h3>下发质检（每任务一次，前提：生产任务已完成反馈）</h3>
+          <button type="button" class="modal-close" @click="showDispatch = false">×</button>
+        </div>
       <p class="hint" v-if="!tasks.length">暂无可下发任务：需生产任务完成反馈且未下发过质检。</p>
       <form @submit.prevent="submitDispatch">
         <label>
@@ -254,6 +263,7 @@ onMounted(async () => {
           <button type="button" class="secondary" @click="showDispatch = false">取消</button>
         </div>
       </form>
+          </div>
     </div>
   </section>
 </template>

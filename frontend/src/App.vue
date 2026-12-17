@@ -1,32 +1,25 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import { me, logout, Actor, ApiClientError } from './lib/api'
+import { computed, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { logout, ApiClientError } from './lib/api'
+import { user, checked, refreshUser, clearUser } from './app/session'
+import { menusFor } from './lib/access'
 import { roleLabel } from './lib/status'
 
 // 会话主体由服务端下发（/auth/me），前端不自报角色（R01/R08）。
-const user = ref<Actor | null>(null)
-const checked = ref(false)
 const router = useRouter()
+const route = useRoute()
 
-async function refreshUser() {
-  try {
-    const res = await me()
-    user.value = res.user
-  } catch {
-    user.value = null
-  } finally {
-    checked.value = true
-  }
-}
+// 登录页独立布局：不带侧栏，全屏展示
+const isLoginRoute = computed(() => route.path === '/login')
 
 // 登录/登出都是前端路由跳转（页面不重载），
-// 每次导航后重新拉取会话，保证右上角登录状态与实际一致。
+// 每次导航后重新拉取会话，保证侧栏菜单与实际一致。
 watch(() => router.currentRoute.value.fullPath, () => {
   refreshUser()
 })
 
-onMounted(refreshUser)
+refreshUser()
 
 async function onLogout() {
   try {
@@ -37,36 +30,48 @@ async function onLogout() {
       alert(e.message)
     }
   } finally {
-    user.value = null
+    clearUser()
     router.push('/login')
   }
 }
 
+const initial = (name: string) => name.slice(0, 1).toUpperCase()
 </script>
 
 <template>
-  <div class="app-shell">
-    <header class="app-header">
-      <span class="app-title">工厂业务协同管理系统</span>
-      <nav>
-        <RouterLink to="/">首页</RouterLink>
-        <RouterLink to="/orders">订单</RouterLink>
-        <RouterLink to="/purchases">采购</RouterLink>
-        <RouterLink to="/production">生产</RouterLink>
-        <RouterLink to="/qc">质检</RouterLink>
-        <RouterLink to="/logistics">物流</RouterLink>
-        <RouterLink to="/inventory">库存</RouterLink>
-        <RouterLink to="/exceptions">异常</RouterLink>
-        <RouterLink to="/audit">审计</RouterLink>
-        <RouterLink to="/notifications">通知</RouterLink>
-        <RouterLink to="/dashboard">看板</RouterLink>
-        <template v-if="checked && user">
-          <span class="user-chip">{{ user.username }}（{{ roleLabel(user.role) }}）</span>
-          <button class="link-btn" @click="onLogout">登出</button>
-        </template>
-        <RouterLink v-else-if="checked" to="/login">登录</RouterLink>
+  <!-- 登录页：独立全屏布局，不带侧栏 -->
+  <RouterView v-if="isLoginRoute" />
+
+  <!-- 业务页：左侧边栏 + 主内容区 -->
+  <div v-else class="app-layout">
+    <aside class="sidebar">
+      <div class="side-brand">
+        <span class="brand-mark">◈</span>
+        <span class="side-title">工厂协同<br /><em>SMART FACTORY</em></span>
+      </div>
+
+      <nav v-if="checked && user" class="side-nav">
+        <RouterLink
+          v-for="m in menusFor(user.role)"
+          :key="m.to"
+          :to="m.to"
+        >{{ m.label }}</RouterLink>
       </nav>
-    </header>
+
+      <div class="side-foot">
+        <template v-if="checked && user">
+          <div class="side-user">
+            <span class="avatar">{{ initial(user.username) }}</span>
+            <div class="side-user-info">
+              <p class="side-username">{{ user.username }}</p>
+              <p class="side-role">{{ roleLabel(user.role) }}</p>
+            </div>
+          </div>
+          <button class="link-btn side-logout" @click="onLogout">登出</button>
+        </template>
+      </div>
+    </aside>
+
     <main class="app-main">
       <RouterView />
     </main>

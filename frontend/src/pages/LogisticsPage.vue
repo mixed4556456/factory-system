@@ -142,7 +142,7 @@ onMounted(async () => {
     <p v-if="errorMsg" class="error">{{ errorMsg }}</p>
     <p v-if="resultMsg" class="ok">{{ resultMsg }}</p>
 
-    <table class="table">
+    <table class="data-table">
       <thead>
         <tr>
           <th>订单号</th>
