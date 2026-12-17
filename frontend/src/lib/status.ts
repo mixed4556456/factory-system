@@ -100,3 +100,16 @@ export const EXCEPTION_STATUS: Record<string, StatusBadge> = {
   OPEN: badge('待处理', 'pending')('OPEN 待处理'),
   CLOSED: badge('已处理', 'done')('CLOSED 已处理')
 }
+
+/** R23 审计结果：SUCCESS→绿；ERROR→红。 */
+export const AUDIT_RESULT: Record<string, StatusBadge> = {
+  SUCCESS: badge('成功', 'done')('SUCCESS'),
+  ERROR: badge('失败', 'pending')('ERROR')
+}
+
+/** R20 通知事件类型（notification.eventType）。 */
+export const NOTIFICATION_EVENT: Record<string, StatusBadge> = {
+  QC_PASS: badge('质检放行', 'done')('QC_PASS'),
+  ORDER_COMPLETED: badge('订单完成', 'done')('ORDER_COMPLETED'),
+  EXCEPTION_REPORTED: badge('异常上报', 'pending')('EXCEPTION_REPORTED')
+}

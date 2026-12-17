@@ -7,6 +7,8 @@ import {
   AuditLogView,
   ApiClientError
 } from '../lib/api'
+import StatusBadge from '../components/StatusBadge.vue'
+import { AUDIT_RESULT } from '../lib/status'
 
 // 审计查询页（R23 M，仅 ADMIN）。审计只读；无改删入口（服务端也没有对应路由）。
 const user = ref<Actor | null>(null)
@@ -85,7 +87,7 @@ onMounted(async () => {
           <td>{{ l.method }}</td>
           <td class="mono">{{ l.path }}</td>
           <td>{{ l.statusCode }}</td>
-          <td><span class="result" :class="l.result === 'SUCCESS' ? 'ok-text' : 'err-text'">{{ l.result }}</span></td>
+          <td><StatusBadge :value="l.result" :map="AUDIT_RESULT" /></td>
         </tr>
       </tbody>
     </table>

@@ -8,6 +8,8 @@ import {
   NotificationView,
   ApiClientError
 } from '../lib/api'
+import StatusBadge from '../components/StatusBadge.vue'
+import { NOTIFICATION_EVENT } from '../lib/status'
 
 // 通知页（R20 M）：仅本人通知；标记已读。无删除入口。
 const user = ref<Actor | null>(null)
@@ -71,7 +73,7 @@ onMounted(async () => {
       </thead>
       <tbody>
         <tr v-for="n in items" :key="n.id">
-          <td>{{ n.eventType }}</td>
+          <td><StatusBadge :value="n.eventType" :map="NOTIFICATION_EVENT" /></td>
           <td>{{ n.message }}</td>
           <td>
             <span class="pill" :class="n.readFlag ? 'pill-done' : 'pill-pending'">
