@@ -6,6 +6,13 @@ import { me, Actor } from '../lib/api'
 const user = ref<Actor | null>(null)
 const checked = ref(false)
 
+// 库存基线（用户 2026-12-19 约定：配件+成品总量低于 100 触发红字/红徽章提示）
+export const INVENTORY_BASELINE = 100
+const inventoryTotal = ref<number | null>(null)
+function setInventoryTotal(v: number | null): void {
+  inventoryTotal.value = v
+}
+
 async function refreshUser(): Promise<void> {
   try {
     const res = await me()
@@ -21,5 +28,5 @@ function clearUser(): void {
   user.value = null
 }
 
-export { user, checked, refreshUser, clearUser }
+export { user, checked, refreshUser, clearUser, inventoryTotal, setInventoryTotal }
 export type { Actor }

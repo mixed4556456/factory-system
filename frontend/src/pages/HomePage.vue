@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { listOrders, getDashboard, listExceptions, OrderView } from '../lib/api'
-import { user } from '../app/session'
+import { listOrders, getDashboard, listExceptions, listPartInventory, listProductInventory, OrderView } from '../lib/api'
+import { user, inventoryTotal, setInventoryTotal, INVENTORY_BASELINE } from '../app/session'
 import { menusFor } from '../lib/access'
 import { ORDER_STATUS } from '../lib/status'
 import StatusBadge from '../components/StatusBadge.vue'
@@ -16,8 +16,15 @@ const kpi = ref<{
   marginRate: string | null
 } | null>(null)
 
-// 待办提醒（ADMIN）：待质检 / 待发货 / 未处理异常，均来自真实接口数据
-const todos = ref<{ qc: number; ship: number; exception: number } | null>(null)
+// 待办提醒（ADMIN）：待质检 / 待发货 / 未处理异常 / 库存基线 / 各部门未处理异常，均来自真实接口数据
+const todos = ref<{
+  qc: number
+  ship: number
+  exception: number
+  deptExceptions: { dept: string; count: number }[]
+} | null>(null)
+
+const inventoryLow = computed(() => inventoryTotal.value != null && inventoryTotal.value < INVENTORY_BASELINE)
 
 const role = computed(() => user.value?.role ?? null)
 const isAdmin = computed(() => role.value === 'ADMIN')
@@ -62,13 +69,32 @@ onMounted(async () => {
       kpi.value = { total, running, profit: p.profit, marginRate: margin === null ? null : margin.toFixed(4) }
       const count = (s: string) => d.orderStatusCounts.find((c) => c.status === s)?.count ?? 0
       let exception = 0
+      const deptMap = new Map<string, number>()
       try {
         const ex = await listExceptions()
-        exception = ex.exceptionReports.filter((e) => e.status === 'OPEN').length
+        const open = ex.exceptionReports.filter((e) => e.status === 'OPEN')
+        exception = open.length
+        open.forEach((e) => {
+          deptMap.set(e.departmentName, (deptMap.get(e.departmentName) ?? 0) + 1)
+        })
       } catch {
         // 异常列表失败不阻塞其余待办
       }
-      todos.value = { qc: count('PENDING_QC'), ship: count('PACKING') + count('SHIPPING'), exception }
+      // 库存基线（配件+成品总量，基线 100）
+      try {
+        const [parts, products] = await Promise.all([listPartInventory(), listProductInventory()])
+        const sum = (items: { quantity: number | null }[]) =>
+          items.reduce((s, i) => s + (i.quantity ?? 0), 0)
+        setInventoryTotal(sum(parts.items) + sum(products.items))
+      } catch {
+        setInventoryTotal(null)
+      }
+      todos.value = {
+        qc: count('PENDING_QC'),
+        ship: count('PACKING') + count('SHIPPING'),
+        exception,
+        deptExceptions: [...deptMap.entries()].map(([dept, c]) => ({ dept, count: c }))
+      }
     }
     const res = await listOrders('', 0, 5)
     orders.value = res.orders
@@ -122,9 +148,17 @@ onMounted(async () => {
             <RouterLink to="/exceptions" class="panel-link" :class="{ 'todo-alert': todos.exception > 0 }">
               未处理异常 <b>{{ todos.exception }}</b>
             </RouterLink>
+            <span class="todo-dept" v-for="d in todos.deptExceptions" :key="d.dept">
+              {{ d.dept }} 待处理 <b>{{ d.count }}</b>
+            </span>
+            <RouterLink v-if="inventoryLow" to="/inventory" class="panel-link todo-alert">
+              库存低于基线 <b>{{ inventoryTotal }}/{{ INVENTORY_BASELINE }}</b>
+            </RouterLink>
           </p>
           <p v-else class="kpi-value" style="font-size: 14px; color: #98a2b3;">加载中…</p>
-          <p class="kpi-sub">{{ todos && todos.exception > 0 ? '存在未处理异常，请及时跟进' : '点击条目直达对应页面' }}</p>
+          <p class="kpi-sub">
+            {{ todos && (todos.exception > 0 || inventoryLow) ? '存在待办风险，请及时跟进' : '点击条目直达对应页面' }}
+          </p>
         </div>
       </div>
       <div v-else class="kpi-grid">
@@ -161,3 +195,14 @@ onMounted(async () => {
     </template>
   </section>
 </template>
+
+<style scoped>
+.todo-dept {
+  display: block;
+  font-size: 12px;
+  color: #98a2b3;
+}
+.todo-dept b {
+  color: #cf5c4e;
+}
+</style>

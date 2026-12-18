@@ -776,3 +776,18 @@ a {
 .todo-lines .todo-alert {
   color: #cf5c4e;
 }
+
+/* 库存低于基线：侧边栏菜单红字 + 徽章（2026-12-19） */
+.side-nav a.nav-alert {
+  color: #cf5c4e;
+}
+.nav-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #cf5c4e;
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+}

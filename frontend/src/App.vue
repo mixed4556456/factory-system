@@ -2,9 +2,12 @@
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { logout, ApiClientError } from './lib/api'
-import { user, checked, refreshUser, clearUser } from './app/session'
+import { user, checked, refreshUser, clearUser, inventoryTotal, INVENTORY_BASELINE } from './app/session'
 import { menusFor } from './lib/access'
 import { roleLabel } from './lib/status'
+
+// 库存低于基线 → 侧边栏"库存"菜单红徽章（数据由总览页加载后写入 session）
+const inventoryLow = computed(() => inventoryTotal.value != null && inventoryTotal.value < INVENTORY_BASELINE)
 
 // 会话主体由服务端下发（/auth/me），前端不自报角色（R01/R08）。
 const router = useRouter()
@@ -55,7 +58,8 @@ const initial = (name: string) => name.slice(0, 1).toUpperCase()
           v-for="m in menusFor(user.role)"
           :key="m.to"
           :to="m.to"
-        >{{ m.label }}</RouterLink>
+          :class="{ 'nav-alert': m.to === '/inventory' && inventoryLow }"
+        >{{ m.label }}<span v-if="m.to === '/inventory' && inventoryLow" class="nav-badge">低</span></RouterLink>
       </nav>
 
       <div class="side-foot">
