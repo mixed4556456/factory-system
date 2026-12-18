@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { listOrders, getDashboard, listExceptions, listPartInventory, listProductInventory, OrderView } from '../lib/api'
+import { listOrders, getDashboard, listExceptions, listPartInventory, OrderView } from '../lib/api'
 import { user, inventoryTotal, setInventoryTotal, INVENTORY_BASELINE } from '../app/session'
 import { menusFor } from '../lib/access'
 import { ORDER_STATUS } from '../lib/status'
@@ -80,12 +80,10 @@ onMounted(async () => {
       } catch {
         // 异常列表失败不阻塞其余待办
       }
-      // 库存基线（配件+成品总量，基线 100）
+      // 库存基线（仅统计配件，基线 100）
       try {
-        const [parts, products] = await Promise.all([listPartInventory(), listProductInventory()])
-        const sum = (items: { quantity: number | null }[]) =>
-          items.reduce((s, i) => s + (i.quantity ?? 0), 0)
-        setInventoryTotal(sum(parts.items) + sum(products.items))
+        const parts = await listPartInventory()
+        setInventoryTotal(parts.items.reduce((s, i) => s + (i.quantity ?? 0), 0))
       } catch {
         setInventoryTotal(null)
       }

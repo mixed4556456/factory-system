@@ -355,7 +355,7 @@ onMounted(() => {
             </tr>
             <tr class="stage-na">
               <td>—</td>
-              <td>电镀：不适用（未选做，A23 不生成伪事件）</td>
+              <td>电镀：不适用</td>
               <td>—</td>
               <td>—</td>
               <td>—</td>

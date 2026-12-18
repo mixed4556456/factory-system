@@ -6,7 +6,7 @@ import { me, Actor } from '../lib/api'
 const user = ref<Actor | null>(null)
 const checked = ref(false)
 
-// 库存基线（用户 2026-12-19 约定：配件+成品总量低于 100 触发红字/红徽章提示）
+// 库存基线（用户 2026-12-19 约定：仅统计配件库存，低于 100 触发红字/红徽章提示）
 export const INVENTORY_BASELINE = 100
 const inventoryTotal = ref<number | null>(null)
 function setInventoryTotal(v: number | null): void {

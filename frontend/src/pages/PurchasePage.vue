@@ -212,7 +212,7 @@ onMounted(async () => {
       <h2>采购单</h2>
       <button v-if="isAdmin" @click="openForm">新建采购</button>
     </div>
-    <p class="hint">电镀：不适用（R06 未选做，页面按 .md 标明）</p>
+    <p class="hint">电镀：不适用</p>
 
     <div class="toolbar">
       <input
