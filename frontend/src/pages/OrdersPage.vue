@@ -11,6 +11,10 @@ import {
   orderTimeline,
   exportOrders,
   me,
+  listAttachments,
+  uploadAttachment,
+  attachmentDownloadUrl,
+  AttachmentView,
   Customer,
   Part,
   OrderView,
@@ -283,7 +287,8 @@ onMounted(() => {
           <td>¥{{ o.totalAmount }}</td>
           <td>{{ o.dueDate }}</td>
           <td><StatusBadge :value="o.status" :map="ORDER_STATUS" /></td>
-          <td><button class="link-btn" @click="showTimeline(o.id)">查看</button></td>
+          <td><button class="link-btn" @click="openAttachments(o)">附件</button>
+            <button class="link-btn" @click="showTimeline(o.id)">查看</button></td>
           <td v-if="isAdmin"><button class="link-btn" @click="showProfit(o.id)">查看</button></td>
         </tr>
       </tbody>
@@ -411,6 +416,48 @@ onMounted(() => {
         </div>
       </form>
           </div>
+    </div>
+    <!-- R17 附件弹窗（登录可看可下；上传仅 ADMIN，PDF ≤5MB） -->
+    <div v-if="attachTarget" class="modal-overlay" @click.self="attachTarget = null">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>附件（{{ attachTarget.orderNo }}，仅 PDF ≤5MB）</h3>
+          <button type="button" class="modal-close" @click="attachTarget = null">×</button>
+        </div>
+        <form v-if="isAdmin" @submit.prevent="submitAttachment">
+          <label>
+            上传 PDF
+            <input
+              type="file"
+              accept="application/pdf,.pdf"
+              @change="(e: Event) => { attachFile = (e.target as HTMLInputElement).files?.[0] ?? null }"
+            />
+          </label>
+          <div class="form-actions">
+            <button type="submit" :disabled="attachUploading || !attachFile">
+              {{ attachUploading ? '上传中…' : '上传' }}
+            </button>
+          </div>
+        </form>
+        <p v-if="!attachments.length" class="hint">暂无附件。</p>
+        <table v-else class="data-table">
+          <thead>
+            <tr><th>文件名</th><th>大小</th><th>上传人</th><th>时间</th><th>操作</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="a in attachments" :key="a.id">
+              <td>{{ a.fileName }}</td>
+              <td>{{ (a.sizeBytes / 1024).toFixed(1) }} KB</td>
+              <td>{{ a.uploadedByUsername }}</td>
+              <td>{{ a.createdAt.slice(0, 19).replace('T', ' ') }}</td>
+              <td><a class="link-btn" :href="attachmentDownloadUrl(a.id)" target="_blank">下载</a></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="form-actions">
+          <button type="button" class="secondary" @click="attachTarget = null">关闭</button>
+        </div>
+      </div>
     </div>
   </section>
 </template>

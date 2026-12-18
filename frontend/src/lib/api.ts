@@ -662,6 +662,46 @@ export function listProductInventory(keyword?: string): Promise<{ items: Invento
   return apiRequest(`/inventory/products${q}`, { credentials: 'include' })
 }
 
+/** R17 订单附件（M）：列表登录即可；上传仅 ADMIN；下载直接用 URL（会话 Cookie 鉴权）。 */
+export interface AttachmentView {
+  id: string
+  orderId: string
+  fileName: string
+  contentType: string
+  sizeBytes: number
+  uploadedByUsername: string
+  createdAt: string
+}
+
+export function listAttachments(orderId: string): Promise<{ attachments: AttachmentView[] }> {
+  return apiRequest(`/orders/${orderId}/attachments`, { credentials: 'include' })
+}
+
+export function attachmentDownloadUrl(id: string): string {
+  return `${API_BASE}/attachments/${id}/download`
+}
+
+/** multipart 上传：apiRequest 默认 JSON，这里单独 fetch。失败可重试（新文件即新记录）。 */
+export async function uploadAttachment(orderId: string, file: File): Promise<{ attachment: AttachmentView }> {
+  const form = new FormData()
+  form.append('file', file)
+  const res = await fetch(`${API_BASE}/orders/${orderId}/attachments`, {
+    method: 'POST',
+    credentials: 'include',
+    body: form
+  })
+  const data = await res.json().catch(() => null)
+  if (!res.ok) {
+    throw new ApiClientError({
+      message: data?.error?.message ?? `上传失败（HTTP ${res.status}）`,
+      code: data?.error?.code ?? 'UPLOAD_FAILED',
+      requestId: data?.requestId ?? '',
+      unknown: false
+    })
+  }
+  return data
+}
+
 export function listInventoryLogs(keyword?: string, limit = 50): Promise<{ logs: InventoryLog[] }> {
   const params = new URLSearchParams({ limit: String(limit) })
   if (keyword?.trim()) params.set('keyword', keyword.trim())

@@ -20,6 +20,11 @@ spring:
         # 业务时区统一为北京时间（Asia/Shanghai, UTC+08:00）
         jdbc:
           time_zone: Asia/Shanghai
+  servlet:
+    multipart:
+      # R17 附件：单文件上限 5MB（.md：一类允许文件，上传失败可重试）
+      max-file-size: 5MB
+      max-request-size: 6MB
 
 server:
   port: ${SERVER_PORT:8080}
