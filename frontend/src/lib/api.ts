@@ -368,6 +368,13 @@ export function registerArrival(body: {
   })
 }
 
+/** 查询某采购单的到货记录列表（登录即可，A07：管理员可查）。 */
+export function listArrivals(purchaseOrderId: string): Promise<{ arrivals: { quantity: number }[] }> {
+  return apiRequest(`/arrivals?purchaseOrderId=${purchaseOrderId}`, {
+    credentials: 'include'
+  })
+}
+
 /** 为一次新的到货业务意图生成稳定随机键（UUID）。 */
 export function newIdempotencyKey(): string {
   return typeof crypto !== 'undefined' && crypto.randomUUID

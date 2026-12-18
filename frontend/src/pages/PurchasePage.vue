@@ -49,6 +49,11 @@ const arrivalNote = ref('')
 const arrivalKey = ref('')
 const arrivalSubmitting = ref(false)
 const arrivalResultMsg = ref('')
+const arrivalDone = ref<number | null>(null)
+const arrivalRemaining = computed(() =>
+  arrivalTarget.value && arrivalDone.value != null
+    ? Math.max(0, arrivalTarget.value.quantity - arrivalDone.value)
+    : null)
 
 async function refresh() {
   loading.value = true
@@ -108,6 +113,13 @@ function openArrival(p: PurchaseView) {
   arrivalNote.value = ''
   arrivalResultMsg.value = ''
   arrivalKey.value = newIdempotencyKey()
+  // 拉取已到货累计，展示"还差多少"（多次到货场景）
+  listArrivals(p.id).then(res => {
+    const done = res.arrivals.reduce((s, a) => s + (a.quantity || 0), 0)
+    arrivalDone.value = done
+  }).catch(() => {
+    arrivalDone.value = null
+  })
 }
 
 async function submitArrival() {
@@ -254,10 +266,15 @@ onMounted(async () => {
       <h3>登记到货（{{ arrivalTarget.purchaseNo }}，采购 {{ arrivalTarget.quantity }} 件）</h3>
           <button type="button" class="modal-close" @click="arrivalTarget = null">×</button>
         </div>
-      <p class="hint">网络异常时请勿重复提交新请求——直接重试，系统会复用同一次业务意图（幂等）。</p>
+      <p class="hint">
+        网络异常时请勿重复提交新请求——直接重试，系统会复用同一次业务意图（幂等）。
+        <template v-if="arrivalDone != null">
+          已到 <strong>{{ arrivalDone }}</strong> / 采购 {{ arrivalTarget.quantity }} 件，还差 <strong>{{ arrivalRemaining }}</strong> 件。
+        </template>
+      </p>
       <form @submit.prevent="submitArrival">
         <label>
-          本次到货数量（正整数）
+          本次到货数量（正整数{{ arrivalRemaining != null ? `，不超过 ${arrivalRemaining}` : '' }}）
           <input v-model="arrivalQuantity" type="number" min="1" step="1" />
         </label>
         <label>
