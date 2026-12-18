@@ -797,3 +797,10 @@ tr.stage-na td {
   color: #98a2b3;
   font-style: italic;
 }
+
+/* 操作列多按钮同行排列（R17 附件+时间线+利润） */
+td.actions .link-btn,
+td .link-btn {
+  display: inline-block;
+  margin-right: 10px;
+}
