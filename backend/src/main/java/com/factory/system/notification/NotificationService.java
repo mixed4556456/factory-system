@@ -30,11 +30,15 @@ public class NotificationService {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
 
-    /** 事件类型 → 接收角色集合（M 清单，见 api-contract.md 接口卡：通知）。 */
+    /**
+     * 事件类型 → 接收角色集合（M 清单，见 api-contract.md 接口卡：通知）。
+     * 2026-12-19：异常信息与进度同步到 ADMIN + PRODUCTION（上报与处理进度）。
+     */
     private static final Map<String, Set<String>> EVENT_ROLES = Map.of(
             "QC_PASS", Set.of("ADMIN", "LOGISTICS"),
             "ORDER_COMPLETED", Set.of("ADMIN"),
-            "EXCEPTION_REPORTED", Set.of("ADMIN")
+            "EXCEPTION_REPORTED", Set.of("ADMIN", "PRODUCTION"),
+            "EXCEPTION_REPLIED", Set.of("ADMIN", "PRODUCTION")
     );
 
     private final NotificationRepository notifications;

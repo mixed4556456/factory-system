@@ -144,6 +144,11 @@ public class ExceptionReportService {
         e.setAdminReplyBy(actor.userId());
         e.setAdminReplyAt(OffsetDateTime.now());
         ExceptionReportEntity saved = reports.save(e);
+        // R20：异常处理进度通知 ADMIN + PRODUCTION（同事务；同键去重）
+        String deptName = departments.findById(saved.getDepartmentId())
+                .map(DepartmentEntity::getName).orElse("—");
+        notificationService.emit("EXCEPTION_REPLIED", "EXCEPTION_REPLIED:" + saved.getId(),
+                "异常已处理（" + deptName + " · " + actor.username() + "）：" + saved.getAdminReply());
         return Map.of("exceptionReport", toView(saved));
     }
 

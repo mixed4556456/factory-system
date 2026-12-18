@@ -112,5 +112,6 @@ export const AUDIT_RESULT: Record<string, StatusBadge> = {
 export const NOTIFICATION_EVENT: Record<string, StatusBadge> = {
   QC_PASS: badge('质检放行', 'done')('QC_PASS'),
   ORDER_COMPLETED: badge('订单完成', 'done')('ORDER_COMPLETED'),
-  EXCEPTION_REPORTED: badge('异常上报', 'pending')('EXCEPTION_REPORTED')
+  EXCEPTION_REPORTED: badge('异常上报', 'pending')('EXCEPTION_REPORTED'),
+  EXCEPTION_REPLIED: badge('异常已处理', 'done')('EXCEPTION_REPLIED')
 }
