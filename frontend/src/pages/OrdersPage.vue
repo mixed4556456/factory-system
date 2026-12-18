@@ -391,7 +391,7 @@ onMounted(() => {
           <input v-model="formUnitPrice" type="number" min="0" step="0.01" />
         </label>
         <label>
-          规格（可选）
+          规格
           <input v-model="formSpec" type="text" maxlength="255" />
         </label>
         <label>
