@@ -100,9 +100,12 @@ public class ExceptionReportService {
         e.setStatus("OPEN");
         e.setCreatedAt(OffsetDateTime.now());
         ExceptionReportEntity saved = reports.save(e);
-        // R20：异常上报通知 ADMIN（与业务同事务；重放同键去重）
-        notificationService.emit("EXCEPTION_REPORTED", "EXCEPTION_REPORTED:" + saved.getId(),
-                req.resourceType() + " 异常上报（" + actor.username() + "）：" + saved.getDescription());
+        // R20：异常上报通知 ADMIN + 本部门 PRODUCTION（A02 部门收敛；重放同键去重）
+        String deptName = departments.findById(saved.getDepartmentId())
+                .map(DepartmentEntity::getName).orElse("—");
+        notificationService.emitScoped("EXCEPTION_REPORTED", "EXCEPTION_REPORTED:" + saved.getId(),
+                "生产任务异常上报（" + deptName + " · " + actor.username() + "）：" + saved.getDescription(),
+                saved.getDepartmentId());
         return Map.of("exceptionReport", toView(saved));
     }
 
@@ -144,11 +147,12 @@ public class ExceptionReportService {
         e.setAdminReplyBy(actor.userId());
         e.setAdminReplyAt(OffsetDateTime.now());
         ExceptionReportEntity saved = reports.save(e);
-        // R20：异常处理进度通知 ADMIN + PRODUCTION（同事务；同键去重）
+        // R20：异常处理进度通知 ADMIN + 本部门 PRODUCTION（A02 部门收敛；同键去重）
         String deptName = departments.findById(saved.getDepartmentId())
                 .map(DepartmentEntity::getName).orElse("—");
-        notificationService.emit("EXCEPTION_REPLIED", "EXCEPTION_REPLIED:" + saved.getId(),
-                "异常已处理（" + deptName + " · " + actor.username() + "）：" + saved.getAdminReply());
+        notificationService.emitScoped("EXCEPTION_REPLIED", "EXCEPTION_REPLIED:" + saved.getId(),
+                "异常已处理（" + deptName + " · " + actor.username() + "）：" + saved.getAdminReply(),
+                saved.getDepartmentId());
         return Map.of("exceptionReport", toView(saved));
     }
 

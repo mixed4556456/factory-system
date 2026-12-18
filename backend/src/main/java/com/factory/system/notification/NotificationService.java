@@ -43,10 +43,13 @@ public class NotificationService {
 
     private final NotificationRepository notifications;
     private final AdminUserRepository users;
+    private final com.factory.system.master.EmployeeRepository employees;
 
-    public NotificationService(NotificationRepository notifications, AdminUserRepository users) {
+    public NotificationService(NotificationRepository notifications, AdminUserRepository users,
+                               com.factory.system.master.EmployeeRepository employees) {
         this.notifications = notifications;
         this.users = users;
+        this.employees = employees;
     }
 
     /**
@@ -56,12 +59,32 @@ public class NotificationService {
      */
     @Transactional(propagation = Propagation.REQUIRED)
     public void emit(String eventType, String dedupKey, String message) {
+        emitScoped(eventType, dedupKey, message, null);
+    }
+
+    /**
+     * 部门收敛版（A02 对象级：现场角色只看本部门）。deptId 非空时：
+     * ADMIN 照常全员接收；其余角色（如 PRODUCTION）仅限拥有该部门员工档案的用户，
+     * 防止一部看到二部的异常信息（跨部门信息泄露）。
+     */
+    @Transactional(propagation = Propagation.REQUIRED)
+    public void emitScoped(String eventType, String dedupKey, String message, java.util.UUID deptId) {
         Set<String> roles = EVENT_ROLES.get(eventType);
         if (roles == null || roles.isEmpty()) {
             log.warn("未知通知事件类型: {}", eventType);
             return;
         }
-        List<AdminUserEntity> recipients = users.findByRoleInAndActiveTrue(roles);
+        List<AdminUserEntity> candidates = users.findByRoleInAndActiveTrue(roles);
+        List<AdminUserEntity> recipients = candidates.stream()
+                .filter(u -> {
+                    if (deptId == null || "ADMIN".equals(u.getRole())) {
+                        return true;
+                    }
+                    return employees.findByAdminUserId(u.getId())
+                            .map(emp -> deptId.equals(emp.getDepartmentId()))
+                            .orElse(false);
+                })
+                .toList();
         for (AdminUserEntity recipient : recipients) {
             NotificationEntity e = new NotificationEntity();
             e.setId(UUID.randomUUID());
