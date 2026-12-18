@@ -102,7 +102,6 @@ watch(() => formOrderId.value, (id) => {
   const o = orders.value.find(x => x.id === id)
   formQuantity.value = o ? String(o.quantity) : ''
 })
-}
 
 function openFeedback(t: ProductionTask) {
   feedbackTarget.value = t
