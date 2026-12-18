@@ -89,6 +89,16 @@ public class PurchaseOrderService {
         if (purchases.findByOrderId(order.getId()).isPresent()) {
             throw new ApiException(HttpStatus.CONFLICT, "ORDER_ALREADY_PURCHASED", "该订单已存在采购单");
         }
+        // 数量锁定（2026-12-19）：采购数量必须与订单数量一一对应，不给修改
+        if (!req.quantity().equals(order.getQuantity())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "QUANTITY_MISMATCH",
+                    "采购数量必须与订单数量一致（订单 " + order.getQuantity() + " 件），不允许修改");
+        }
+        // 产品类型锁定（2026-12-19）：采购配件必须与订单配件一致，不给修改
+        if (!req.partId().equals(order.getPartId())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "PART_MISMATCH",
+                    "采购配件必须与订单配件一致，不允许修改");
+        }
         // 供应商守卫：存在且启用
         SupplierEntity supplier = req.supplierId() == null ? null : suppliers.findById(req.supplierId()).orElse(null);
         if (supplier == null) {
@@ -119,6 +129,11 @@ public class PurchaseOrderService {
         entity.setCreatedBy(actorId);
         entity.setCreatedAt(OffsetDateTime.now());
         purchases.save(entity);
+        // 状态流转：建单后订单进入采购中（2026-12-19 补齐，此前一直停留在待采购）
+        if ("PENDING_PURCHASE".equals(order.getStatus())) {
+            order.setStatus("PURCHASING");
+            orders.save(order);
+        }
         return toView(entity, order, supplier, part);
     }
 

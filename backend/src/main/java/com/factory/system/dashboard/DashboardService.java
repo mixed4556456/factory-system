@@ -18,7 +18,7 @@ public class DashboardService {
 
     /** 订单状态全集（docs/state-and-quantity.md 状态机），计数零填充。 */
     private static final List<String> ORDER_STATUSES = List.of(
-            "PENDING_PURCHASE", "PURCHASING", "IN_PRODUCTION", "PENDING_QC",
+            "PENDING_PURCHASE", "PURCHASING", "PENDING_PRODUCTION", "IN_PRODUCTION", "PENDING_QC",
             "QC_DONE", "PACKING", "SHIPPING", "COMPLETED");
 
     private final JdbcTemplate jdbc;

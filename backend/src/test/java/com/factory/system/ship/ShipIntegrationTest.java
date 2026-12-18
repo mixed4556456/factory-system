@@ -142,19 +142,19 @@ class ShipIntegrationTest {
         assertEquals(403, early.getResponse().getStatus());
         assertEquals("PACKAGING_NOT_DISPATCHED", com.jayway.jsonpath.JsonPath.read(
                 early.getResponse().getContentAsString(), "$.error.code"));
-        // ADMIN 无权下发包装（物流确认守卫）→ 403
-        mockMvc.perform(post("/api/v1/orders/" + orderId + "/packaging-dispatch").session(admin()))
+        // LOGISTICS 无权下发包装（.md：管理员下发包装）→ 403
+        mockMvc.perform(post("/api/v1/orders/" + orderId + "/packaging-dispatch").session(login("log-t-ship")))
                 .andExpect(status().isForbidden());
-        // LOGISTICS 下发包装 → 订单 PACKING、可包装剩余 100
-        MvcResult dispatch = mockMvc.perform(post("/api/v1/orders/" + orderId + "/packaging-dispatch").session(login("log-t-ship")))
+        // ADMIN 下发包装 → 订单 PACKING、可包装剩余 100
+        MvcResult dispatch = mockMvc.perform(post("/api/v1/orders/" + orderId + "/packaging-dispatch").session(admin()))
                 .andReturn();
         assertEquals(200, dispatch.getResponse().getStatus());
         assertEquals("PACKING", com.jayway.jsonpath.JsonPath.read(
                 dispatch.getResponse().getContentAsString(), "$.logistics.status"));
         assertEquals(100, (int) com.jayway.jsonpath.JsonPath.read(
                 dispatch.getResponse().getContentAsString(), "$.logistics.packageRemaining"));
-        // 重复下发 → 409
-        MvcResult again = mockMvc.perform(post("/api/v1/orders/" + orderId + "/packaging-dispatch").session(login("log-t-ship")))
+        // 重复下发（ADMIN）→ 409
+        MvcResult again = mockMvc.perform(post("/api/v1/orders/" + orderId + "/packaging-dispatch").session(admin()))
                 .andReturn();
         assertEquals(409, again.getResponse().getStatus());
         // LOG 无权登记包装 → 403；PACK 一次包装 100 成功
@@ -193,7 +193,7 @@ class ShipIntegrationTest {
                 .andReturn();
         String orderId = com.jayway.jsonpath.JsonPath.read(
                 orderResult.getResponse().getContentAsString(), "$.order.id");
-        MvcResult result = mockMvc.perform(post("/api/v1/orders/" + orderId + "/packaging-dispatch").session(login("log-t-ship")))
+        MvcResult result = mockMvc.perform(post("/api/v1/orders/" + orderId + "/packaging-dispatch").session(admin()))
                 .andReturn();
         assertEquals(400, result.getResponse().getStatus());
         assertEquals("INVALID_ORDER_STATE", com.jayway.jsonpath.JsonPath.read(
@@ -205,7 +205,7 @@ class ShipIntegrationTest {
     @Test
     void shipmentGateAndIdempotentRetry() throws Exception {
         String orderId = createReleasedOrder(100);
-        mockMvc.perform(post("/api/v1/orders/" + orderId + "/packaging-dispatch").session(login("log-t-ship")))
+        mockMvc.perform(post("/api/v1/orders/" + orderId + "/packaging-dispatch").session(admin()))
                 .andExpect(status().isOk());
         mockMvc.perform(post("/api/v1/orders/" + orderId + "/packaging").session(login("pack-t-ship"))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -222,7 +222,7 @@ class ShipIntegrationTest {
         assertEquals("SHIPPING_NOT_TRIGGERED", com.jayway.jsonpath.JsonPath.read(
                 early.getResponse().getContentAsString(), "$.error.code"));
         // ADMIN 触发发货 → SHIPPING
-        mockMvc.perform(post("/api/v1/orders/" + orderId + "/shipping-trigger").session(login("log-t-ship")))
+        mockMvc.perform(post("/api/v1/orders/" + orderId + "/shipping-trigger").session(admin()))
                 .andExpect(status().isOk());
         // PACK 无权发货 → 403
         mockMvc.perform(post("/api/v1/orders/" + orderId + "/shipments").session(login("pack-t-ship"))
@@ -274,13 +274,13 @@ class ShipIntegrationTest {
         // M 一次包装 100、一次发 100 完成后，同订单不存在超量空间；
         // 改用小订单验证 min(可发货剩余, 应交剩余)：包装 40（发 60 应被 409 拒，发 40 完成）
         String orderId = createReleasedOrder(40);
-        mockMvc.perform(post("/api/v1/orders/" + orderId + "/packaging-dispatch").session(login("log-t-ship")))
+        mockMvc.perform(post("/api/v1/orders/" + orderId + "/packaging-dispatch").session(admin()))
                 .andExpect(status().isOk());
         mockMvc.perform(post("/api/v1/orders/" + orderId + "/packaging").session(login("pack-t-ship"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"quantity\":40}"))
                 .andExpect(status().isOk());
-        mockMvc.perform(post("/api/v1/orders/" + orderId + "/shipping-trigger").session(login("log-t-ship")))
+        mockMvc.perform(post("/api/v1/orders/" + orderId + "/shipping-trigger").session(admin()))
                 .andExpect(status().isOk());
         // 发 41 → 409（超过应交剩余 40，也超过可发货剩余 40）
         MvcResult over = mockMvc.perform(post("/api/v1/orders/" + orderId + "/shipments").session(login("log-t-ship"))

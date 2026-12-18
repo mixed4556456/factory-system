@@ -121,6 +121,11 @@ public class ProductionService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "ORDER_NOT_ARRIVED",
                     "采购未全部到货，不能下发生产");
         }
+        // 数量锁定（2026-12-19）：生产数量必须与订单数量一一对应
+        if (!req.quantity().equals(order.getQuantity())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "QUANTITY_MISMATCH",
+                    "生产数量必须与订单数量一致（订单 " + order.getQuantity() + " 件），不允许修改");
+        }
         // M：一订单一生产任务
         if (tasks.findByOrderId(order.getId()).isPresent()) {
             throw new ApiException(HttpStatus.CONFLICT, "PRODUCTION_TASK_EXISTS", "该订单已存在生产任务");

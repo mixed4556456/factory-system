@@ -26,6 +26,7 @@ function badge(label: string, tone: StatusTone): (code: string) => StatusBadge {
 export const ORDER_STATUS: Record<string, StatusBadge> = {
   PENDING_PURCHASE: badge('待采购', 'pending')('PENDING_PURCHASE'),
   PURCHASING: badge('采购中', 'active')('PURCHASING'),
+  PENDING_PRODUCTION: badge('待生产', 'pending')('PENDING_PRODUCTION'),
   IN_PRODUCTION: badge('生产中', 'active')('IN_PRODUCTION'),
   PENDING_QC: badge('待质检', 'pending')('PENDING_QC'),
   QC_DONE: badge('质检完成', 'done')('QC_DONE'),

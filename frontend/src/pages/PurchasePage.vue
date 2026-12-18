@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { PURCHASE_STATUS } from '../lib/status'
 import {
+  me,
+  Actor,
   listOrders,
   listSuppliers,
   listParts,
@@ -17,6 +19,10 @@ import {
 } from '../lib/api'
 
 // 采购页（R04 M + R05 到货登记）。守卫与幂等在服务端；前端只负责复用幂等键。
+// 2026-12-19：登记到货仅物流可见（A07：物流写、管理员可查）；新建采购仅管理员。
+const user = ref<Actor | null>(null)
+const isAdmin = computed(() => user.value?.role === 'ADMIN')
+const isLogistics = computed(() => user.value?.role === 'LOGISTICS')
 const purchases = ref<PurchaseView[]>([])
 const totalElements = ref(0)
 const keyword = ref('')
@@ -24,7 +30,7 @@ const loading = ref(false)
 const errorMsg = ref('')
 const unknownResult = ref(false)
 
-const orders = ref<{ id: string; orderNo: string }[]>([])
+const orders = ref<{ id: string; orderNo: string; quantity: number; partId: string; partName: string }[]>([])
 const suppliers = ref<Supplier[]>([])
 const parts = ref<Part[]>([])
 const showForm = ref(false)
@@ -75,7 +81,7 @@ async function loadFormData() {
     // 只允许对尚无采购单的订单建采购（服务端仍有唯一性守卫）
     const purchased = new Set<string>()
     purchases.value.forEach(x => purchased.add(x.orderId))
-    orders.value = o.orders.filter(x => !purchased.has(x.id)).map(x => ({ id: x.id, orderNo: x.orderNo }))
+    orders.value = o.orders.filter(x => !purchased.has(x.id)).map(x => ({ id: x.id, orderNo: x.orderNo, quantity: x.quantity, partId: x.partId, partName: x.partName }))
     suppliers.value = s.suppliers.filter(x => x.active)
     parts.value = p.parts.filter(x => x.active)
   } catch (e) {
@@ -87,6 +93,14 @@ function openForm() {
   showForm.value = true
   loadFormData()
 }
+
+// 数量/产品类型锁定：选择订单后自动带出且不可修改（后端同样强校验）
+const lockedOrder = computed(() => orders.value.find(o => o.id === formOrderId.value) ?? null)
+watch(() => formOrderId.value, (id) => {
+  const o = orders.value.find(x => x.id === id)
+  formQuantity.value = o ? String(o.quantity) : ''
+  formPartId.value = o ? o.partId : ''
+})
 
 function openArrival(p: PurchaseView) {
   arrivalTarget.value = p
@@ -170,8 +184,13 @@ async function submitPurchase() {
   }
 }
 
-onMounted(() => {
-  refresh()
+onMounted(async () => {
+  try {
+    user.value = (await me()).user
+  } catch {
+    // 未登录由路由守卫处理
+  }
+  await refresh()
 })
 </script>
 
@@ -179,7 +198,7 @@ onMounted(() => {
   <section>
     <div class="page-head">
       <h2>采购单</h2>
-      <button @click="openForm">新建采购</button>
+      <button v-if="isAdmin" @click="openForm">新建采购</button>
     </div>
 
     <div class="toolbar">
@@ -222,7 +241,7 @@ onMounted(() => {
           <td>¥{{ p.totalAmount }}</td>
           <td><StatusBadge :value="p.status" :map="PURCHASE_STATUS" /></td>
           <td>
-            <button v-if="p.status === 'PENDING_ARRIVAL'" class="link-btn" @click="openArrival(p)">登记到货</button>
+            <button v-if="isLogistics && p.status === 'PENDING_ARRIVAL'" class="link-btn" @click="openArrival(p)">登记到货</button>
           </td>
         </tr>
       </tbody>
@@ -278,15 +297,17 @@ onMounted(() => {
           </select>
         </label>
         <label>
-          配件
-          <select v-model="formPartId">
+          配件（锁定为订单配件）
+          <select v-model="formPartId" :disabled="!!formOrderId">
             <option value="" disabled>请选择配件</option>
             <option v-for="p in parts" :key="p.id" :value="p.id">{{ p.partNo }} {{ p.name }}</option>
           </select>
+          <span v-if="lockedOrder" class="hint">与订单一致：{{ lockedOrder.partName }}</span>
         </label>
         <label>
-          数量（正整数）
-          <input v-model="formQuantity" type="number" min="1" step="1" />
+          数量（锁定为订单数量）
+          <input v-model="formQuantity" type="number" min="1" step="1" disabled />
+          <span v-if="lockedOrder" class="hint">与订单一致：{{ lockedOrder.quantity }} 件</span>
         </label>
         <label>
           单价（元，最多两位小数）

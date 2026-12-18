@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { TASK_STATUS } from '../lib/status'
 import {
@@ -40,7 +40,7 @@ const formQuantity = ref('')
 const formUnitPrice = ref('')
 const formDueDate = ref('')
 const formPriceVisible = ref(false)
-const orders = ref<{ id: string; orderNo: string }[]>([])
+const orders = ref<{ id: string; orderNo: string; quantity: number }[]>([])
 const departments = ref<Department[]>([])
 const employees = ref<Employee[]>([])
 const submitting = ref(false)
@@ -80,9 +80,10 @@ async function loadFormData() {
     const [o, d, emp] = await Promise.all([listOrders('', 0, 100), listDepartments(), listEmployees()])
     // M：一订单一生产任务；且采购全部到货才能下发（服务端最终守卫）
     const tasked = new Set<string>(tasks.value.map(t => t.orderId))
+    // 可下发订单：状态为待生产（采购已全部到货，服务端最终守卫）
     orders.value = o.orders
-      .filter(x => x.status === 'ARRIVED' && !tasked.has(x.id))
-      .map(x => ({ id: x.id, orderNo: x.orderNo }))
+      .filter(x => x.status === 'PENDING_PRODUCTION' && !tasked.has(x.id))
+      .map(x => ({ id: x.id, orderNo: x.orderNo, quantity: x.quantity }))
     departments.value = d.departments.filter(x => x.active)
     employees.value = emp.employees.filter(x => x.active)
   } catch (e) {
@@ -94,6 +95,13 @@ function openForm() {
   showForm.value = true
   resultMsg.value = ''
   loadFormData()
+}
+
+// 数量锁定：生产数量与订单一一对应，选订单后自动带出且不可修改（后端强校验）
+watch(() => formOrderId.value, (id) => {
+  const o = orders.value.find(x => x.id === id)
+  formQuantity.value = o ? String(o.quantity) : ''
+})
 }
 
 function openFeedback(t: ProductionTask) {
@@ -321,7 +329,7 @@ onMounted(async () => {
           <h3>下发生产任务（每张订单仅一个任务，前提：采购全部到货）</h3>
           <button type="button" class="modal-close" @click="showForm = false">×</button>
         </div>
-        <p class="hint" v-if="!orders.length">暂无可下发订单：需采购全部到货（ARRIVED）且尚无生产任务。</p>
+        <p class="hint" v-if="!orders.length">暂无可下发订单：需状态为"待生产"（采购全部到货）且尚无生产任务。</p>
         <form @submit.prevent="submitDispatch">
         <label>
           订单
@@ -351,8 +359,8 @@ onMounted(async () => {
           </select>
         </label>
         <label>
-          数量（正整数）
-          <input v-model="formQuantity" type="number" min="1" step="1" />
+          数量（锁定为订单数量）
+          <input v-model="formQuantity" type="number" min="1" step="1" disabled />
         </label>
         <label>
           工艺单价（元，最多两位小数）

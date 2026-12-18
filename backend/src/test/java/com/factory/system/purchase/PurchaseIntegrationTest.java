@@ -59,7 +59,7 @@ class PurchaseIntegrationTest {
                         .content("{\"orderId\":\"" + orderId + "\","
                                 + "\"supplierId\":\"44444444-4444-4444-4444-444444444401\","
                                 + "\"partId\":\"33333333-3333-3333-3333-333333333301\","
-                                + "\"quantity\":60,\"unitPrice\":\"300.55\"}"))
+                                + "\"quantity\":50,\"unitPrice\":\"300.55\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
         return com.jayway.jsonpath.JsonPath.read(
@@ -77,12 +77,12 @@ class PurchaseIntegrationTest {
                         .content("{\"orderId\":\"" + orderId + "\","
                                 + "\"supplierId\":\"44444444-4444-4444-4444-444444444401\","
                                 + "\"partId\":\"33333333-3333-3333-3333-333333333301\","
-                                + "\"quantity\":60,\"unitPrice\":\"300.55\"}"))
+                                + "\"quantity\":50,\"unitPrice\":\"300.55\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.purchase.purchaseNo").exists())
                 .andExpect(jsonPath("$.purchase.orderId").value(orderId))
                 .andExpect(jsonPath("$.purchase.supplierName").value("宏远配件供应公司"))
-                .andExpect(jsonPath("$.purchase.totalAmount").value(18033.0))
+                .andExpect(jsonPath("$.purchase.totalAmount").value(15027.5))
                 .andExpect(jsonPath("$.purchase.status").value("PENDING_ARRIVAL"))
                 .andReturn();
         String purchaseId = com.jayway.jsonpath.JsonPath.read(
@@ -105,7 +105,7 @@ class PurchaseIntegrationTest {
                         .content("{\"orderId\":\"" + orderId + "\","
                                 + "\"supplierId\":\"44444444-4444-4444-4444-444444444401\","
                                 + "\"partId\":\"33333333-3333-3333-3333-333333333301\","
-                                + "\"quantity\":1,\"unitPrice\":\"1.00\"}"))
+                                + "\"quantity\":50,\"unitPrice\":\"1.00\"}"))
                 .andExpect(status().isConflict());
     }
 

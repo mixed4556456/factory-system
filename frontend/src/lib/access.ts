@@ -22,7 +22,8 @@ export const ROLE_MENUS: Record<string, MenuItem[]> = {
   PURCHASING: [OVERVIEW, ORDERS_RO, M('/purchases', '采购'), INVENTORY, NOTIFICATIONS],
   PRODUCTION: [OVERVIEW, ORDERS_RO, M('/production', '生产'), EXCEPTIONS, NOTIFICATIONS],
   QC: [OVERVIEW, ORDERS_RO, M('/qc', '质检'), NOTIFICATIONS],
-  LOGISTICS: [OVERVIEW, ORDERS_RO, M('/logistics', '物流'), INVENTORY, NOTIFICATIONS]
+  LOGISTICS: [OVERVIEW, ORDERS_RO, M('/purchases', '采购（仅登记到货）'), M('/logistics', '物流'), INVENTORY, NOTIFICATIONS],
+  PACKING: [OVERVIEW, M('/logistics', '物流')]
 }
 
 /** 未登录返回空数组；未知角色按无权限处理（不渲染任何菜单） */

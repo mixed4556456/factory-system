@@ -142,14 +142,14 @@ class NotificationDashboardIntegrationTest {
         assertEquals(403, mockMvc.perform(get("/api/v1/dashboard").session(login("prod_a")))
                 .andReturn().getResponse().getStatus());
 
-        // ADMIN：八个状态全部出现（无数据的显 0），不造数
+        // ADMIN：九个状态全部出现（含 PENDING_PRODUCTION 待生产；无数据的显 0），不造数
         MvcResult result = mockMvc.perform(get("/api/v1/dashboard").session(login("admin")))
                 .andExpect(status().isOk())
                 .andReturn();
         String body = result.getResponse().getContentAsString();
         List<Map<String, Object>> counts =
                 com.jayway.jsonpath.JsonPath.read(body, "$.orderStatusCounts[*]");
-        assertEquals(8, counts.size(), "状态计数应零填充全部八个状态");
+        assertEquals(9, counts.size(), "状态计数应零填充全部九个状态");
         Map<String, Integer> byStatus = new java.util.HashMap<>();
         counts.forEach(c -> byStatus.put((String) c.get("status"),
                 ((Number) c.get("count")).intValue()));

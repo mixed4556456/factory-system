@@ -41,12 +41,15 @@ public class ArrivalService {
     private final ArrivalRecordRepository arrivals;
     private final PurchaseOrderRepository purchases;
     private final IdempotencyRequestRepository idempotency;
+    private final com.factory.system.order.OrderRepository orders;
 
     public ArrivalService(ArrivalRecordRepository arrivals, PurchaseOrderRepository purchases,
-                          IdempotencyRequestRepository idempotency) {
+                          IdempotencyRequestRepository idempotency,
+                          com.factory.system.order.OrderRepository orders) {
         this.arrivals = arrivals;
         this.purchases = purchases;
         this.idempotency = idempotency;
+        this.orders = orders;
     }
 
     public record RegisterArrivalRequest(UUID purchaseOrderId, Integer quantity, String note) {
@@ -144,6 +147,13 @@ public class ArrivalService {
         // 累计达到采购量 → 推进状态（M：一次有效到货即满；F 部分到货时保持待到货）
         if (accumulated + req.quantity() >= purchase.getQuantity()) {
             purchase.setStatus("ARRIVED");
+            // 状态流转（2026-12-19 补齐）：全部到货后订单进入“待生产”
+            orders.findById(purchase.getOrderId()).ifPresent(order -> {
+                if ("PURCHASING".equals(order.getStatus())) {
+                    order.setStatus("PENDING_PRODUCTION");
+                    orders.save(order);
+                }
+            });
         }
         return entity;
     }
