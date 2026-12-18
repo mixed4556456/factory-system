@@ -7,6 +7,8 @@ import {
   listExceptions,
   createExceptionReport,
   replyException,
+  listProductionTasks,
+  ProductionTask,
   Actor,
   ExceptionReportView,
   ApiClientError
@@ -23,12 +25,21 @@ const resourceId = ref('')
 const description = ref('')
 const submitting = ref(false)
 
+// 上报资源改为下拉选任务：不再让现场人员手抄 UUID
+const myTasks = ref<ProductionTask[]>([])
+
 // 管理员回复（已阅并给建议）
 const replyTarget = ref<ExceptionReportView | null>(null)
 const replyText = ref('')
 const replySubmitting = ref(false)
 
 const isAdmin = computed(() => user.value?.role === 'ADMIN')
+
+// 资源列显示：任务编号优先（现场角色有任务列表时），否则短 UUID
+const taskLabel = (id: string) => {
+  const t = myTasks.value.find(x => x.id === id)
+  return t ? t.taskNo : id.slice(0, 8) + '…'
+}
 
 function openReply(r: ExceptionReportView) {
   replyTarget.value = r
@@ -100,6 +111,14 @@ onMounted(async () => {
   } catch {
     user.value = null
   }
+  if (user.value && user.value.role !== 'ADMIN') {
+    try {
+      const res = await listProductionTasks()
+      myTasks.value = res.tasks ?? []
+    } catch {
+      myTasks.value = []
+    }
+  }
   await refresh()
 })
 </script>
@@ -113,13 +132,19 @@ onMounted(async () => {
     <p class="hint" v-if="!user">请先登录后上报。</p>
 
     <form v-if="user && !isAdmin" class="report-form" @submit.prevent="submit">
-      <label>生产任务 ID
-        <input v-model="resourceId" placeholder="任务 UUID（见生产页任务详情）" />
+      <label>生产任务
+        <select v-model="resourceId">
+          <option value="" disabled>请选择本部门的任务</option>
+          <option v-for="t in myTasks" :key="t.id" :value="t.id">
+            {{ t.taskNo }}（{{ t.orderNo }} · {{ t.process }}）
+          </option>
+        </select>
+        <span v-if="!myTasks.length" class="hint">暂无可选任务</span>
       </label>
       <label>问题描述
         <textarea v-model="description" rows="3" maxlength="500" placeholder="≤500 字"></textarea>
       </label>
-      <button type="submit" :disabled="submitting">提交上报</button>
+      <button type="submit" :disabled="submitting || !resourceId">提交上报</button>
     </form>
 
     <p class="error" v-if="errorMsg">{{ errorMsg }}</p>
@@ -144,7 +169,7 @@ onMounted(async () => {
           <td>{{ r.reportedByUsername }}</td>
           <td>{{ r.departmentName }}</td>
           <td>{{ r.resourceType }}</td>
-          <td class="mono">{{ r.resourceId.slice(0, 8) }}…</td>
+          <td class="mono">{{ taskLabel(r.resourceId) }}</td>
           <td>
             {{ r.description }}
             <div v-if="r.adminReply" class="reply-box">
