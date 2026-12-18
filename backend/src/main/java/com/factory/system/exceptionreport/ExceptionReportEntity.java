@@ -34,6 +34,15 @@ public class ExceptionReportEntity {
     @Column(nullable = false, length = 16)
     private String status;
 
+    @Column(name = "admin_reply")
+    private String adminReply;
+
+    @Column(name = "admin_reply_by")
+    private UUID adminReplyBy;
+
+    @Column(name = "admin_reply_at")
+    private OffsetDateTime adminReplyAt;
+
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
@@ -99,5 +108,29 @@ public class ExceptionReportEntity {
 
     public void setCreatedAt(OffsetDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public String getAdminReply() {
+        return adminReply;
+    }
+
+    public void setAdminReply(String adminReply) {
+        this.adminReply = adminReply;
+    }
+
+    public UUID getAdminReplyBy() {
+        return adminReplyBy;
+    }
+
+    public void setAdminReplyBy(UUID adminReplyBy) {
+        this.adminReplyBy = adminReplyBy;
+    }
+
+    public OffsetDateTime getAdminReplyAt() {
+        return adminReplyAt;
+    }
+
+    public void setAdminReplyAt(OffsetDateTime adminReplyAt) {
+        this.adminReplyAt = adminReplyAt;
     }
 }

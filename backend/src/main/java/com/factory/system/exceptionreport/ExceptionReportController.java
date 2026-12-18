@@ -34,4 +34,13 @@ public class ExceptionReportController {
         var actor = RoleGuard.require(request);
         return service.list(actor);
     }
+
+    /** R22-S：管理员已阅并回复建议（仅 ADMIN；OPEN → CLOSED）。 */
+    @PostMapping("/{id}/reply")
+    public Map<String, Object> reply(@org.springframework.web.bind.annotation.PathVariable java.util.UUID id,
+                                     @RequestBody Map<String, String> body,
+                                     HttpServletRequest request) {
+        var actor = RoleGuard.requireRole(request, "ADMIN");
+        return service.reply(id, body == null ? null : body.get("reply"), actor);
+    }
 }

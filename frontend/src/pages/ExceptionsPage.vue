@@ -6,12 +6,13 @@ import {
   me,
   listExceptions,
   createExceptionReport,
+  replyException,
   Actor,
   ExceptionReportView,
   ApiClientError
 } from '../lib/api'
 
-// 异常上报页（R22 M）。资源归属与员工档案校验在服务端；异常记录不改任何业务数量。
+// 异常上报页（R22 M + R22-S 管理员回复）。资源归属与员工档案校验在服务端；异常记录不改任何业务数量。
 const user = ref<Actor | null>(null)
 const loading = ref(false)
 const errorMsg = ref('')
@@ -22,7 +23,37 @@ const resourceId = ref('')
 const description = ref('')
 const submitting = ref(false)
 
+// 管理员回复（已阅并给建议）
+const replyTarget = ref<ExceptionReportView | null>(null)
+const replyText = ref('')
+const replySubmitting = ref(false)
+
 const isAdmin = computed(() => user.value?.role === 'ADMIN')
+
+function openReply(r: ExceptionReportView) {
+  replyTarget.value = r
+  replyText.value = ''
+}
+
+async function submitReply() {
+  if (!replyTarget.value) return
+  if (!replyText.value.trim()) {
+    errorMsg.value = '回复内容必填'
+    return
+  }
+  replySubmitting.value = true
+  errorMsg.value = ''
+  try {
+    await replyException(replyTarget.value.id, replyText.value.trim())
+    resultMsg.value = '已回复并关闭该异常上报'
+    replyTarget.value = null
+    await refresh()
+  } catch (err) {
+    errorMsg.value = err instanceof ApiClientError ? err.message : '回复失败'
+  } finally {
+    replySubmitting.value = false
+  }
+}
 
 async function refresh() {
   loading.value = true
@@ -105,6 +136,7 @@ onMounted(async () => {
           <th>描述</th>
           <th>状态</th>
           <th>时间</th>
+          <th v-if="isAdmin">操作</th>
         </tr>
       </thead>
       <tbody>
@@ -113,13 +145,42 @@ onMounted(async () => {
           <td>{{ r.departmentName }}</td>
           <td>{{ r.resourceType }}</td>
           <td class="mono">{{ r.resourceId.slice(0, 8) }}…</td>
-          <td>{{ r.description }}</td>
+          <td>
+            {{ r.description }}
+            <div v-if="r.adminReply" class="reply-box">
+              <strong>{{ r.adminReplyByUsername }}</strong> 回复：{{ r.adminReply }}
+              <span class="reply-time">{{ r.adminReplyAt?.slice(0, 19).replace('T', ' ') }}</span>
+            </div>
+          </td>
           <td><StatusBadge :value="r.status" :map="EXCEPTION_STATUS" /></td>
           <td>{{ r.createdAt.slice(0, 19).replace('T', ' ') }}</td>
+          <td v-if="isAdmin">
+            <button v-if="r.status === 'OPEN'" class="link-btn" @click="openReply(r)">已阅并回复</button>
+          </td>
         </tr>
       </tbody>
     </table>
     <p class="hint" v-else-if="!loading">暂无记录</p>
+
+    <div v-if="replyTarget" class="modal-overlay" @click.self="replyTarget = null">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>已阅并回复（{{ replyTarget.reportedByUsername }}）</h3>
+          <button type="button" class="modal-close" @click="replyTarget = null">×</button>
+        </div>
+        <p class="hint">原上报：{{ replyTarget.description }}</p>
+        <form @submit.prevent="submitReply">
+          <label>
+            管理员建议（≤500 字，回复后该上报转为已处理）
+            <textarea v-model="replyText" rows="4" maxlength="500" placeholder="如：已知悉，安排检修；请暂停该任务操作"></textarea>
+          </label>
+          <div class="form-actions">
+            <button type="submit" :disabled="replySubmitting">{{ replySubmitting ? '提交中…' : '提交回复' }}</button>
+            <button type="button" class="secondary" @click="replyTarget = null">取消</button>
+          </div>
+        </form>
+      </div>
+    </div>
   </section>
 </template>
 
@@ -132,5 +193,17 @@ onMounted(async () => {
 }
 .mono {
   font-family: monospace;
+}
+.reply-box {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-left: 3px solid var(--accent, #2563eb);
+  background: var(--surface-2, rgba(37, 99, 235, 0.08));
+  border-radius: 4px;
+  font-size: 12px;
+}
+.reply-time {
+  margin-left: 8px;
+  opacity: 0.6;
 }
 </style>

@@ -56,7 +56,8 @@ public class ExceptionReportService {
 
     public record ExceptionView(UUID id, UUID reportedBy, String reportedByUsername, UUID departmentId,
                                 String departmentName, String resourceType, UUID resourceId,
-                                String description, String status, String createdAt) {
+                                String description, String status, String createdAt,
+                                String adminReply, String adminReplyByUsername, String adminReplyAt) {
     }
 
     public Map<String, Object> create(CreateRequest req, Actor actor) {
@@ -124,13 +125,39 @@ public class ExceptionReportService {
         return Map.of("exceptionReports", list.stream().map(this::toView).toList());
     }
 
+    /** R22-S 处理流（2026-12-19）：管理员已阅并回复建议 → CLOSED，落处理人/时间。 */
+    @org.springframework.transaction.annotation.Transactional
+    public Map<String, Object> reply(UUID id, String reply, Actor actor) {
+        if (reply == null || reply.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "回复内容必填");
+        }
+        if (reply.length() > 500) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "回复不能超过 500 字");
+        }
+        ExceptionReportEntity e = reports.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "异常上报不存在"));
+        if ("CLOSED".equals(e.getStatus())) {
+            throw new ApiException(HttpStatus.CONFLICT, "EXCEPTION_ALREADY_CLOSED", "该异常已处理，不能重复回复");
+        }
+        e.setStatus("CLOSED");
+        e.setAdminReply(reply.trim());
+        e.setAdminReplyBy(actor.userId());
+        e.setAdminReplyAt(OffsetDateTime.now());
+        ExceptionReportEntity saved = reports.save(e);
+        return Map.of("exceptionReport", toView(saved));
+    }
+
     private ExceptionView toView(ExceptionReportEntity e) {
         String deptName = departments.findById(e.getDepartmentId())
                 .map(DepartmentEntity::getName).orElse("—");
         String username = users.findById(e.getReportedBy())
                 .map(u -> u.getUsername()).orElse("—");
+        String replyUsername = e.getAdminReplyBy() == null ? null
+                : users.findById(e.getAdminReplyBy()).map(u -> u.getUsername()).orElse("—");
         return new ExceptionView(e.getId(), e.getReportedBy(), username, e.getDepartmentId(), deptName,
                 e.getResourceType(), e.getResourceId(), e.getDescription(), e.getStatus(),
-                e.getCreatedAt().toString());
+                e.getCreatedAt().toString(),
+                e.getAdminReply(), replyUsername,
+                e.getAdminReplyAt() == null ? null : e.getAdminReplyAt().toString());
     }
 }

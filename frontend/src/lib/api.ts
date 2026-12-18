@@ -725,10 +725,22 @@ export interface ExceptionReportView {
   description: string
   status: string
   createdAt: string
+  adminReply: string | null
+  adminReplyByUsername: string | null
+  adminReplyAt: string | null
 }
 
 export function listExceptions(): Promise<{ exceptionReports: ExceptionReportView[] }> {
   return apiRequest('/exceptions', { credentials: 'include' })
+}
+
+/** R22-S：管理员已阅并回复建议（仅 ADMIN；OPEN → CLOSED）。 */
+export function replyException(id: string, reply: string): Promise<{ exceptionReport: ExceptionReportView }> {
+  return apiRequest(`/exceptions/${id}/reply`, {
+    method: 'POST',
+    credentials: 'include',
+    body: JSON.stringify({ reply })
+  })
 }
 
 export function createExceptionReport(body: {
