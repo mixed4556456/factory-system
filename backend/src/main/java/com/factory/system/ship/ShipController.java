@@ -32,10 +32,10 @@ public class ShipController {
     public record ShipmentRequest(Integer quantity, String note) {
     }
 
-    /** R10 下发包装（仅 ADMIN）。 */
+    /** R10 下发包装（仅 LOGISTICS；物流确认守卫，2026-12-19 依用户要求由 ADMIN 调整）。 */
     @PostMapping("/orders/{id}/packaging-dispatch")
     public Map<String, Object> dispatchPackaging(@PathVariable UUID id, HttpServletRequest request) {
-        RoleGuard.requireRole(request, "ADMIN");
+        RoleGuard.requireRole(request, "LOGISTICS");
         return Map.of("logistics", shipService.dispatchPackaging(id));
     }
 
@@ -49,10 +49,10 @@ public class ShipController {
         return Map.of("packageRecord", view);
     }
 
-    /** R11 触发发货（仅 ADMIN）。 */
+    /** R11 触发发货（仅 LOGISTICS；物流确认守卫，2026-12-19 依用户要求由 ADMIN 调整）。 */
     @PostMapping("/orders/{id}/shipping-trigger")
     public Map<String, Object> triggerShipping(@PathVariable UUID id, HttpServletRequest request) {
-        RoleGuard.requireRole(request, "ADMIN");
+        RoleGuard.requireRole(request, "LOGISTICS");
         return Map.of("logistics", shipService.triggerShipping(id));
     }
 

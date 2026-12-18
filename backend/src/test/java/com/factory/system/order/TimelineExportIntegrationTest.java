@@ -122,13 +122,13 @@ class TimelineExportIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"decision\":\"PASS\"}"))
                 .andExpect(status().isOk());
-        mockMvc.perform(post("/api/v1/orders/" + orderId + "/packaging-dispatch").session(adm))
+        mockMvc.perform(post("/api/v1/orders/" + orderId + "/packaging-dispatch").session(login("log-t-tl")))
                 .andExpect(status().isOk());
         mockMvc.perform(post("/api/v1/orders/" + orderId + "/packaging").session(login("pack-t-tl"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"quantity\":" + quantity + "}"))
                 .andExpect(status().isOk());
-        mockMvc.perform(post("/api/v1/orders/" + orderId + "/shipping-trigger").session(adm))
+        mockMvc.perform(post("/api/v1/orders/" + orderId + "/shipping-trigger").session(login("log-t-tl")))
                 .andExpect(status().isOk());
         mockMvc.perform(post("/api/v1/orders/" + orderId + "/shipments").session(login("log-t-tl"))
                         .header("Idempotency-Key", "ship-tl-" + UUID.randomUUID())

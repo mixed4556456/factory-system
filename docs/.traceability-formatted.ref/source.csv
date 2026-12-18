@@ -1,0 +1,28 @@
+﻿requirement,layer,api,tables,tests,evidence,status
+R01 身份,M,"auth/login|logout|me + SessionAuthFilter",admin_user(V1/V2),A01/A02,"AuthIntegrationTest 7/7 + 真实PG 7步实测 2026-11-05",已实现待验收
+R02 基础数据,M,customers/parts(POST/GET),customer/part(V3/V4),A03,"OrderIntegrationTest+真实PG 2026-11-06",部分实现(最小集)
+R03 业务订单,M,"orders(POST/GET/GET:id)",orders(V5)+sequence_counter,A04/A05,"OrderIntegrationTest 10项+真实PG建单实测 2026-11-06",已实现待验收
+R04 采购,M,已实现:purchase-orders(V6)+supplier+前端PurchasePage,purchase_order/supplier,A06,待执行,已实现待验收
+R05 到货 ⚠️,M,"已实现:arrivals(idempotency_request+arrival_record,V7)",arrival_record/idempotency_request,A07,待执行,已实现待验收
+R06 电镀,M,不适用(页面标明未启用),无,A09(F),不适用,不适用(M)
+R07 生产,M,"已实现:production-tasks(POST/GET/GET:id/feedback/price-visibility)+departments/employees(V8)",department/employee/production_task/production_feedback,A10,"ProductionIntegrationTest 10项+真实PG 2026-11-29 A10实测",已实现待验收
+R08 单价开关,M,已实现:price_visible字段+服务端裁剪(priceFor)+price-visibility端点,production_task.price_visible,A02,"真实PG 2026-11-29 A02实测(PRO-A null→开启12.5/LOG恒null)",已实现待验收
+R09 质检,M,"已实现:qc-records(POST/GET/GET:id/inspection/decision)",qc_record(V9),A12,"QcIntegrationTest 7项+真实PG 2026-11-29 A12实测",已实现待验收
+R10 包装,M,orders.packaging_dispatched+package_record+/orders/{id}/packaging-dispatch+/packaging,已实现,A14,已通过(H2+真实PG),0.8.0
+R11 发货,M,"orders.shipping_triggered+shipment_record+/orders/{id}/shipping-trigger+/shipments(幂等)",已实现,A15,已通过(H2+真实PG),0.8.0
+R12 撤销修正,M,撤销类请求明确拒绝,无,A17(F),待执行,部分实现(拒绝路径)
+R13 配件库存,M,part_inventory+inventory_log+/inventory/parts/{id}/adjust+search,已实现,A18/A19/A20,已通过(H2+真实PG并发),0.9.0
+R14 成品库存,M,"product_inventory(product_key)+流水+/inventory/products/adjust",已实现,A18/A19/A20,已通过(H2+真实PG并发首建),0.9.0
+R15 利润,M,ProfitService+GET /orders/{id}/profit(仅ADMIN),order/ProfitService.java,A22,"H2 5项+真实PG实测(3750/0.3750/prod_a 403)",已实现待验收
+R16 时间线与状态,M,TimelineService+GET /orders/{id}/timeline,order/TimelineService.java,A23,"H2 2项+真实PG实测(0035 十一种事件/完成推导)",已实现待验收
+R17 附件,M,待实现:attachments,规划中,A24,待执行,未实现
+R18 导入,M,不适用(用受控页面),无,A25(F),不适用,不适用(M)
+R19 导出,M,OrderExportService(POI)+GET /orders/export(仅ADMIN),order/OrderExportService.java,A26,"H2 2项+真实PG实测(合法xlsx/prod_a 403)",已实现待验收
+R20 通知,M,GET/POST /notifications + 三类事件 emit(去重),notification/NotificationService.java,A27,"H2 6项(重放不重复/已读/越权403)",已实现待验收
+R21 看板 ⚠️,M,"GET /dashboard(仅ADMIN,8状态零填充)",dashboard/DashboardService.java,A28,"H2 6项(仅ADMIN/口径自洽)",已实现待验收
+R22 异常上报,M,POST/GET /exceptions(员工档案+本部门资源),exceptionreport/ExceptionReportService.java,A29,"H2 9项+真实PG 实测(上报OPEN/跨部门403/列表范围)",已实现待验收
+R23 审计,M,AuditFilter+GET /audit-logs(仅ADMIN只读),audit/AuditFilter.java,A30,"H2 9项+真实PG 实测(X-Request-Id一致/prod_a 403/无改删路由)",已实现待验收
+R24 重试与弱网,M,NETWORK_UNKNOWN语义+草稿/幂等键保留同键重试,frontend/src/lib/api.ts+InventoryPage.vue,A31,类型检查通过+页面语义实测,已实现待验收
+R25 可靠性,M,"幂等已落地：到货入口(0.5.0)+统一错误/requestId/Flyway/约束",IdempotencyRequest/arrival_record,A19/A20/A32,到货幂等真实PG实测通过(0.5.0),部分实现
+R26 交付,M,迁移+init-demo(拒绝真实库)+备份恢复实测20表MATCH,"scripts/init-demo.sh restore-verify.sh",A33 A34,"H2 86项+真实PG 备份/恢复/核对实测",已实现待验收
+R27 AI与文档,M,PRD/AGENTS/CONSTRAINTS/docs/tasks,—,A35,持续同步,部分实现

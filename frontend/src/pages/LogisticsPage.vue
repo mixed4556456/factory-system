@@ -25,7 +25,6 @@ const errorMsg = ref('')
 const resultMsg = ref('')
 const unknownResult = ref(false)
 
-const isAdmin = computed(() => user.value?.role === 'ADMIN')
 const isPacking = computed(() => user.value?.role === 'PACKING')
 const isLogistics = computed(() => user.value?.role === 'LOGISTICS')
 
@@ -173,7 +172,7 @@ onMounted(async () => {
           <td class="actions">
             <template v-if="logistics[o.id]">
               <button
-                v-if="isAdmin && logistics[o.id]!.status === 'QC_DONE'"
+                v-if="isLogistics && logistics[o.id]!.status === 'QC_DONE'"
                 :disabled="busy === o.id"
                 @click="dispatchPack(o.id)"
               >下发包装</button>
@@ -182,7 +181,7 @@ onMounted(async () => {
                 <button :disabled="busy === o.id" @click="doPack(o.id)">包装登记</button>
               </span>
               <button
-                v-if="isAdmin && logistics[o.id]!.status === 'PACKING' && logistics[o.id]!.packagedAccumulated > 0 && !logistics[o.id]!.shippingTriggered"
+                v-if="isLogistics && logistics[o.id]!.status === 'PACKING' && logistics[o.id]!.packagedAccumulated > 0 && !logistics[o.id]!.shippingTriggered"
                 :disabled="busy === o.id"
                 @click="doTriggerShip(o.id)"
               >触发发货</button>
