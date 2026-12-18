@@ -791,3 +791,9 @@ a {
   font-size: 11px;
   line-height: 18px;
 }
+
+/* 时间线"电镀：不适用"静态标注（A23：不生成伪事件，仅显示不适用） */
+tr.stage-na td {
+  color: #98a2b3;
+  font-style: italic;
+}

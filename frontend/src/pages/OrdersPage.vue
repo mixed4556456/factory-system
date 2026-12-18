@@ -353,6 +353,13 @@ onMounted(() => {
               <td>{{ e.quantity ?? '—' }}</td>
               <td>{{ e.note ?? '' }}</td>
             </tr>
+            <tr class="stage-na">
+              <td>—</td>
+              <td>电镀：不适用（未选做，A23 不生成伪事件）</td>
+              <td>—</td>
+              <td>—</td>
+              <td>—</td>
+            </tr>
           </tbody>
         </table>
         <div class="form-actions">
