@@ -31,8 +31,8 @@
 | R22 异常上报   | 已实现（M 范围）      | POST/GET /exceptions（员工档案+本部门资源校验；只读引用不改业务数量）                                                          | exceptionreport/ExceptionReportService                                                | H2 9 项；真实 PG 实测（上报/跨部门403/列表范围）              |
 | R23 审计     | 已实现（M 范围）      | AuditFilter 统一记录写操作（requestId/主体/资源/结果）；GET /audit-logs 仅 ADMIN；无改删入口                                              | audit/AuditFilter + AuditController                                                   | H2 9 项；真实 PG 实测（X-Request-Id 一致/prod_a 403）          |
 | R24 重试与弱网 | 已实现（M 范围）      | 前端结果未知语义（NETWORK_UNKNOWN 不报成功）；库存调整草稿+幂等键保留，同键重试                         | frontend api.ts + InventoryPage                                                         | 类型检查通过；语义以页面实测为准             |
-| R25 可靠性    | 部分实现（幂等已落地）    | 统一错误/requestId、Flyway+validate、**幂等（actor+operation+key+输入摘要，到货入口实测）**、行锁累计守卫                  | 0.5.0：到货幂等真实 PG 实测通过；库存并发专项（A18-A20）待做                          | 幂等过期策略随 F 弱网队列设计 |
-| R26 环境交付   | 部分实现（基建）      | README/迁移/锁文件；PG 18.6 已实测（operations.md 第2节）                                                      | Flyway V1/V2 真库生效 2026-11-05                                                       | 备份恢复流程未实测                           |
+| R25 可靠性    | 部分实现（幂等已落地）    | 统一错误/requestId、Flyway+validate、**幂等（actor+operation+key+输入摘要，到货入口实测）**、行锁累计守卫                  | 到货幂等真实 PG 实测通过；**2026-12-18 发货全流程再验：同键同体重放 replayed:true、同键异体 409**                          | 幂等过期策略随 F 弱网队列设计 |
+| R26 环境交付   | 已实现（含备份恢复）  | README/迁移/锁文件；PG 18.6 已实测；A34 备份恢复 20 表核对通过                                                  | Flyway V1-V13 真库生效                                                       | 备份恢复流程未实测                           |
 | R27 AI与文档  | 部分实现          | PRD/AGENTS/CONSTRAINTS/docs/tasks 已建立                                                             | —                                                                                  | 持续同步                                |
 
 ## F 加分项
@@ -40,3 +40,12 @@
 **全部未选做**：R01 账号生命周期、R02 多供应商、R03 多明细、R04 多采购单、R05 多批次/部分到货、R06 电镀、R07 多部门流转、R09 返工报废、R10/R11 分批、R12 撤销、R13/R14 来源关联/超产转库、R15 电镀成本、R16 九阶段投影、R17 多类型附件、R18 导入、R19 多格式导出、R20 交期提醒、R21 高级看板、R22 异常处理流、R23 审计检索、R24 持久队列、R25 跨资源补偿、R26 部署回退、R27 ADR 扩展。
 
 如中途选做，先更新 plan.md 变更记录，再把对应行拆分为细分能力单独跟踪。
+
+## 2026-12-18 发货全流程 API 实测（A 链路端到端）
+
+订单 SO-20261218-0036：12 步（建单→采购→到货→派工→反馈→质检→放行→包装→发货→完成）全部 200，终态 COMPLETED。
+- 幂等：到货同键同体 replayed:true；同键异体 409 IDEMPOTENCY_CONFLICT；发货同键重放不重复
+- 闸门：发货 60 件被 409 拦截（应交剩余 50 封顶），50 件通过
+- 联动：时间线 11 事件完整；admin 收 QC_PASS + ORDER_COMPLETED 通知；利润 5000-2400-1800=800
+- 越权：非授权角色全部 403
+详见父文件夹《发货全流程_验收记录_2026-12-18.md》。

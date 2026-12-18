@@ -83,3 +83,9 @@ CREATE DATABASE factory_test OWNER factory;   -- 隔离测试库，供并发/事
 ## 7. 危险命令边界
 
 任何 reset/drop/migrate/seed/恢复操作：先确认目标库名（factory_dev / factory_test / factory_restore），禁止对运行库执行破坏性命令；seed 只允许显式指定目标库。
+
+
+## 8. 发货全流程实测记录（2026-12-18）
+
+API 端到端跑通 12 步：建单→采购→到货→派工→反馈→质检→放行→包装→发货→完成（SO-20261218-0036）。
+手动操作步骤见父文件夹《手动操作全流程指南.md》；证据与断言见《发货全流程_验收记录_2026-12-18.md》。
