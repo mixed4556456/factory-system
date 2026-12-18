@@ -31,3 +31,4 @@ coverage/
 frontend/tsconfig.tsbuildinfo
 profile_example.html
 ~$*.xlsx
+docs/.traceability-formatted.ref/
