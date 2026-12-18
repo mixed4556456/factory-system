@@ -55,26 +55,6 @@ function searchNow() {
   refresh()
 }
 
-// 利润面板（仅 ADMIN）
-const profitPanel = ref(false)
-const profitLoading = ref(false)
-const profitData = ref<ProfitView | null>(null)
-
-async function showProfit(orderId: string) {
-  profitPanel.value = true
-  profitLoading.value = true
-  profitData.value = null
-  try {
-    const res = await orderProfit(orderId)
-    profitData.value = res.profit
-  } catch (e) {
-    handleApiError(e)
-    profitPanel.value = false
-  } finally {
-    profitLoading.value = false
-  }
-}
-
 async function checkRole() {
   try {
     const res = await me()
@@ -84,25 +64,82 @@ async function checkRole() {
   }
 }
 
-// R16 时间线面板（登录即可）
-const timelinePanel = ref(false)
-const timelineLoading = ref(false)
-const timelineOrderNo = ref('')
-const timelineEvents = ref<TimelineEvent[]>([])
+// 统一详情弹窗（时间线/附件/利润 三个标签页，避免行内多按钮混淆）
+const detailTarget = ref<OrderView | null>(null)
+const detailTab = ref<'timeline' | 'attachments' | 'profit'>('timeline')
+const detailLoading = ref(false)
+const detailOrderNo = ref('')
+const detailEvents = ref<TimelineEvent[]>([])
+const detailAttachments = ref<AttachmentView[]>([])
+const detailProfit = ref<ProfitView | null>(null)
 
-async function showTimeline(orderId: string) {
-  timelinePanel.value = true
-  timelineLoading.value = true
-  timelineEvents.value = []
+async function openDetail(o: OrderView, tab: 'timeline' | 'attachments' | 'profit' = 'timeline') {
+  detailTarget.value = o
+  detailTab.value = tab
+  detailLoading.value = true
+  detailEvents.value = []
+  detailAttachments.value = []
+  detailProfit.value = null
   try {
-    const res = await orderTimeline(orderId)
-    timelineEvents.value = res.events
-    timelineOrderNo.value = res.orderNo
+    const tl = await orderTimeline(o.id)
+    detailEvents.value = tl.events
+    detailOrderNo.value = tl.orderNo
   } catch (e) {
     handleApiError(e)
-    timelinePanel.value = false
+    detailTarget.value = null
+    detailLoading.value = false
+    return
+  }
+  try {
+    const at = await listAttachments(o.id)
+    detailAttachments.value = at.attachments ?? []
+  } catch {
+    // 附件加载失败不阻塞详情
+  }
+  detailLoading.value = false
+  if (isAdmin.value) {
+    await loadProfitTab(o.id)
+  }
+}
+
+async function switchDetailTab(tab: 'timeline' | 'attachments' | 'profit') {
+  if (!detailTarget.value) return
+  detailTab.value = tab
+  if (tab === 'profit' && isAdmin.value && detailProfit.value === null && !detailLoading.value) {
+    detailLoading.value = true
+    await loadProfitTab(detailTarget.value.id)
+    detailLoading.value = false
+  }
+}
+
+async function loadProfitTab(orderId: string) {
+  try {
+    const res = await orderProfit(orderId)
+    detailProfit.value = res.profit
+  } catch {
+    // 利润失败不阻塞其他标签
+    detailProfit.value = null
+  }
+}
+
+// 附件上传（仅 ADMIN；PDF ≤5MB，失败可重试）
+const attachFile = ref<File | null>(null)
+const attachUploading = ref(false)
+
+async function submitAttachment() {
+  if (!detailTarget.value || !attachFile.value) return
+  attachUploading.value = true
+  try {
+    await uploadAttachment(detailTarget.value.id, attachFile.value)
+    attachFile.value = null
+    detailLoading.value = true
+    const at = await listAttachments(detailTarget.value.id)
+    detailAttachments.value = at.attachments ?? []
+  } catch (e) {
+    errorMsg.value = e instanceof ApiClientError ? e.message : '上传失败'
   } finally {
-    timelineLoading.value = false
+    attachUploading.value = false
+    detailLoading.value = false
   }
 }
 
@@ -273,8 +310,7 @@ onMounted(() => {
           <th>金额</th>
           <th>交期</th>
           <th>状态</th>
-          <th>时间线</th>
-          <th v-if="isAdmin">利润</th>
+          <th>详情</th>
         </tr>
       </thead>
       <tbody>
@@ -287,9 +323,7 @@ onMounted(() => {
           <td>¥{{ o.totalAmount }}</td>
           <td>{{ o.dueDate }}</td>
           <td><StatusBadge :value="o.status" :map="ORDER_STATUS" /></td>
-          <td><button class="link-btn" @click="openAttachments(o)">附件</button>
-            <button class="link-btn" @click="showTimeline(o.id)">查看</button></td>
-          <td v-if="isAdmin"><button class="link-btn" @click="showProfit(o.id)">查看</button></td>
+          <td><button class="link-btn" @click="openDetail(o)">查看</button></td>
         </tr>
       </tbody>
     </table>
@@ -306,69 +340,119 @@ onMounted(() => {
       <button class="secondary" :disabled="page + 1 >= totalPages" @click="goPage(page + 1)">下一页</button>
     </div>
 
-    <!-- R15 利润弹窗（仅 ADMIN，服务端兜底 403） -->
-    <div v-if="profitPanel" class="modal-overlay" @click.self="profitPanel = false" @keydown.esc="profitPanel = false">
+    <!-- 统一详情弹窗：时间线 / 附件 / 利润（利润仅 ADMIN）三个标签页 -->
+    <div v-if="detailTarget" class="modal-overlay" @click.self="detailTarget = null" @keydown.esc="detailTarget = null">
       <div class="modal-card" role="dialog" aria-modal="true">
         <div class="modal-head">
-          <h3>订单利润（销售额 − 采购成本 − 生产成本）</h3>
-          <button type="button" class="modal-close" @click="profitPanel = false">×</button>
+          <h3>订单详情 · {{ detailOrderNo || detailTarget.orderNo }}</h3>
+          <button type="button" class="modal-close" @click="detailTarget = null">×</button>
         </div>
-        <p v-if="profitLoading" class="hint">计算中…</p>
-        <template v-else-if="profitData">
-          <table class="data-table">
+        <div class="detail-tabs">
+          <button
+            type="button"
+            class="tab-btn"
+            :class="{ active: detailTab === 'timeline' }"
+            @click="switchDetailTab('timeline')"
+          >时间线</button>
+          <button
+            type="button"
+            class="tab-btn"
+            :class="{ active: detailTab === 'attachments' }"
+            @click="switchDetailTab('attachments')"
+          >附件（{{ detailAttachments.length }}）</button>
+          <button
+            v-if="isAdmin"
+            type="button"
+            class="tab-btn"
+            :class="{ active: detailTab === 'profit' }"
+            @click="switchDetailTab('profit')"
+          >利润</button>
+        </div>
+
+        <!-- 时间线 -->
+        <template v-if="detailTab === 'timeline'">
+          <p v-if="detailLoading" class="hint">加载中…</p>
+          <table v-else class="data-table">
+            <thead>
+              <tr>
+                <th>时间</th>
+                <th>事件</th>
+                <th>操作者</th>
+                <th>数量</th>
+                <th>备注</th>
+              </tr>
+            </thead>
             <tbody>
-              <tr><th>展示号</th><td>{{ profitData.orderNo }}</td></tr>
-              <tr><th>销售额</th><td>¥{{ profitData.salesAmount }}</td></tr>
-              <tr><th>采购成本</th><td>¥{{ profitData.purchaseCost }}</td></tr>
-              <tr><th>生产成本</th><td>¥{{ profitData.productionCost }}</td></tr>
-              <tr><th>利润</th><td>¥{{ profitData.profit }}</td></tr>
-              <tr><th>毛利率</th><td>{{ (Number(profitData.marginRate) * 100).toFixed(2) }}%</td></tr>
+              <tr v-for="(e, i) in detailEvents" :key="i">
+                <td>{{ fmtTime(e.at) }}</td>
+                <td>{{ timelineEventLabel(e.event) }}</td>
+                <td>{{ e.actor }}</td>
+                <td>{{ e.quantity ?? '—' }}</td>
+                <td>{{ e.note ?? '' }}</td>
+              </tr>
+              <tr class="stage-na">
+                <td>—</td>
+                <td>电镀：不适用</td>
+                <td>—</td>
+                <td>—</td>
+                <td>—</td>
+              </tr>
             </tbody>
           </table>
-          <div class="form-actions">
-            <button type="button" class="secondary" @click="profitPanel = false">关闭</button>
-          </div>
         </template>
-      </div>
-    </div>
 
-    <!-- R16 时间线弹窗（登录即可，事件全部来自后端真实数据） -->
-    <div v-if="timelinePanel" class="modal-overlay" @click.self="timelinePanel = false" @keydown.esc="timelinePanel = false">
-      <div class="modal-card" role="dialog" aria-modal="true">
-        <div class="modal-head">
-          <h3>订单时间线 · {{ timelineOrderNo }}</h3>
-          <button type="button" class="modal-close" @click="timelinePanel = false">×</button>
-        </div>
-        <p v-if="timelineLoading" class="hint">加载中…</p>
-        <table v-else class="data-table">
-          <thead>
-            <tr>
-              <th>时间</th>
-              <th>事件</th>
-              <th>操作者</th>
-              <th>数量</th>
-              <th>备注</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(e, i) in timelineEvents" :key="i">
-              <td>{{ fmtTime(e.at) }}</td>
-              <td>{{ timelineEventLabel(e.event) }}</td>
-              <td>{{ e.actor }}</td>
-              <td>{{ e.quantity ?? '—' }}</td>
-              <td>{{ e.note ?? '' }}</td>
-            </tr>
-            <tr class="stage-na">
-              <td>—</td>
-              <td>电镀：不适用</td>
-              <td>—</td>
-              <td>—</td>
-              <td>—</td>
-            </tr>
-          </tbody>
-        </table>
+        <!-- 附件 -->
+        <template v-else-if="detailTab === 'attachments'">
+          <form v-if="isAdmin" @submit.prevent="submitAttachment">
+            <label>
+              上传 PDF（≤5MB）
+              <input
+                type="file"
+                accept="application/pdf,.pdf"
+                @change="(e: Event) => { attachFile = (e.target as HTMLInputElement).files?.[0] ?? null }"
+              />
+            </label>
+            <div class="form-actions">
+              <button type="submit" :disabled="attachUploading || !attachFile">
+                {{ attachUploading ? '上传中…' : '上传' }}
+              </button>
+            </div>
+          </form>
+          <p v-if="!detailAttachments.length" class="hint">暂无附件。</p>
+          <table v-else class="data-table">
+            <thead>
+              <tr><th>文件名</th><th>大小</th><th>上传人</th><th>时间</th><th>操作</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="a in detailAttachments" :key="a.id">
+                <td>{{ a.fileName }}</td>
+                <td>{{ (a.sizeBytes / 1024).toFixed(1) }} KB</td>
+                <td>{{ a.uploadedByUsername }}</td>
+                <td>{{ a.createdAt.slice(0, 19).replace('T', ' ') }}</td>
+                <td><a class="link-btn" :href="attachmentDownloadUrl(a.id)" target="_blank">下载</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </template>
+
+        <!-- 利润（仅 ADMIN，服务端兜底 403） -->
+        <template v-else-if="detailTab === 'profit'">
+          <p v-if="detailLoading" class="hint">计算中…</p>
+          <table v-else-if="detailProfit" class="data-table">
+            <tbody>
+              <tr><th>展示号</th><td>{{ detailProfit.orderNo }}</td></tr>
+              <tr><th>销售额</th><td>¥{{ detailProfit.salesAmount }}</td></tr>
+              <tr><th>采购成本</th><td>¥{{ detailProfit.purchaseCost }}</td></tr>
+              <tr><th>生产成本</th><td>¥{{ detailProfit.productionCost }}</td></tr>
+              <tr><th>利润</th><td>¥{{ detailProfit.profit }}</td></tr>
+              <tr><th>毛利率</th><td>{{ (Number(detailProfit.marginRate) * 100).toFixed(2) }}%</td></tr>
+            </tbody>
+          </table>
+          <p v-else class="hint">利润数据加载失败。</p>
+        </template>
+
         <div class="form-actions">
-          <button type="button" class="secondary" @click="timelinePanel = false">关闭</button>
+          <button type="button" class="secondary" @click="detailTarget = null">关闭</button>
         </div>
       </div>
     </div>
@@ -416,48 +500,6 @@ onMounted(() => {
         </div>
       </form>
           </div>
-    </div>
-    <!-- R17 附件弹窗（登录可看可下；上传仅 ADMIN，PDF ≤5MB） -->
-    <div v-if="attachTarget" class="modal-overlay" @click.self="attachTarget = null">
-      <div class="modal-card">
-        <div class="modal-head">
-          <h3>附件（{{ attachTarget.orderNo }}，仅 PDF ≤5MB）</h3>
-          <button type="button" class="modal-close" @click="attachTarget = null">×</button>
-        </div>
-        <form v-if="isAdmin" @submit.prevent="submitAttachment">
-          <label>
-            上传 PDF
-            <input
-              type="file"
-              accept="application/pdf,.pdf"
-              @change="(e: Event) => { attachFile = (e.target as HTMLInputElement).files?.[0] ?? null }"
-            />
-          </label>
-          <div class="form-actions">
-            <button type="submit" :disabled="attachUploading || !attachFile">
-              {{ attachUploading ? '上传中…' : '上传' }}
-            </button>
-          </div>
-        </form>
-        <p v-if="!attachments.length" class="hint">暂无附件。</p>
-        <table v-else class="data-table">
-          <thead>
-            <tr><th>文件名</th><th>大小</th><th>上传人</th><th>时间</th><th>操作</th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="a in attachments" :key="a.id">
-              <td>{{ a.fileName }}</td>
-              <td>{{ (a.sizeBytes / 1024).toFixed(1) }} KB</td>
-              <td>{{ a.uploadedByUsername }}</td>
-              <td>{{ a.createdAt.slice(0, 19).replace('T', ' ') }}</td>
-              <td><a class="link-btn" :href="attachmentDownloadUrl(a.id)" target="_blank">下载</a></td>
-            </tr>
-          </tbody>
-        </table>
-        <div class="form-actions">
-          <button type="button" class="secondary" @click="attachTarget = null">关闭</button>
-        </div>
-      </div>
     </div>
   </section>
 </template>
