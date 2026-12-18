@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { login, ApiClientError } from '../lib/api'
+import { refreshUser } from '../app/session'
 
 // 登录页（R01）：独立页面，不含主导航侧栏；左侧品牌展示（含旋转立方体）已并入主导航页侧栏。
 // 凭证错误统一提示，不区分"账号不存在/密码错误"；
@@ -27,6 +28,8 @@ async function onSubmit() {
   submitting.value = true
   try {
     await login(username.value.trim(), password.value)
+    // 先刷新共享会话再跳转：路由守卫读到已登录才会放行，否则会被弹回 /login
+    await refreshUser()
     router.push('/')
   } catch (e) {
     if (e instanceof ApiClientError) {
