@@ -55,7 +55,7 @@ onMounted(async () => {
   <section class="page">
     <div class="page-head">
       <h2>通知</h2>
-      <button @click="refresh">刷新</button>
+      <button :disabled="loading" @click="refresh">{{ loading ? '刷新中…' : '刷新' }}</button>
     </div>
     <p class="hint" v-if="!user">请先登录。</p>
     <p class="hint" v-else>未读 {{ unread }} 条（仅本人通知）。</p>

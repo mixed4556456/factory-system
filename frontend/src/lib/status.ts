@@ -32,7 +32,7 @@ export const ORDER_STATUS: Record<string, StatusBadge> = {
   QC_DONE: badge('质检完成', 'done')('QC_DONE'),
   PACKING: badge('包装中', 'active')('PACKING'),
   SHIPPING: badge('发货中', 'active')('SHIPPING'),
-  COMPLETED: badge('已完成', 'done')('COMPLETED')
+  COMPLETED: badge('已交付', 'done')('COMPLETED')
 }
 
 /** 采购单状态（purchase_order.status，V6）。 */

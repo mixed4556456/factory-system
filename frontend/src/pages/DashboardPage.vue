@@ -57,7 +57,7 @@ onMounted(async () => {
   <section class="page">
     <div class="page-head">
       <h2>管理员看板</h2>
-      <button v-if="isAdmin" @click="refresh">刷新</button>
+      <button v-if="isAdmin" :disabled="loading" @click="refresh">{{ loading ? '刷新中…' : '刷新' }}</button>
     </div>
     <p class="hint" v-if="user && !isAdmin">看板仅管理员可见。</p>
     <p class="hint" v-if="!user">请先以管理员登录。</p>

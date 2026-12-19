@@ -824,3 +824,14 @@ td .link-btn {
   border-color: var(--accent, #185fa5);
   color: #fff;
 }
+
+/* 行内登记输入框（数量等）：收窄避免撑爆操作列 */
+.inline-form input[type="number"] {
+  width: 84px;
+}
+.inline-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
